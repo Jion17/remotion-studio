@@ -1,0 +1,47 @@
+{
+  "name": "remotion-studio",
+  "version": "1.0.0",
+  "description": "Remotion Cartoon Explainer & Motion Graphic Studio",
+  "main": "index.js",
+  "scripts": {
+    "dev": "remotion studio",
+    "build": "remotion bundle",
+    "render:shorts": "remotion render src/compositions/ShortsExplainer.tsx out/shorts.mp4 --input-props=storyboard.json",
+    "render:long": "remotion render src/compositions/LongExplainer.tsx out/long.mp4 --input-props=storyboard.json",
+    "render:shorts:local": "bash scripts/render-local.sh shorts",
+    "render:long:local": "bash scripts/render-local.sh long",
+    "upload": "tsx scripts/upload-to-supabase.ts",
+    "lint": "eslint src --ext .ts,.tsx",
+    "typecheck": "tsc --noEmit"
+  },
+  "keywords": [
+    "remotion",
+    "video",
+    "animation",
+    "motion-graphics",
+    "explainer"
+  ],
+  "author": "",
+  "license": "MIT",
+  "dependencies": {
+    "@remotion/bundler": "4.0.277",
+    "@remotion/cli": "4.0.277",
+    "@remotion/player": "4.0.277",
+    "@remotion/renderer": "4.0.277",
+    "@remotion/tailwind": "4.0.277",
+    "clsx": "^2.1.1",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "remotion": "4.0.277",
+    "zod": "^3.23.8"
+  },
+  "devDependencies": {
+    "@types/react": "18.3.12",
+    "@types/react-dom": "18.3.1",
+    "autoprefixer": "10.4.20",
+    "postcss": "8.4.49",
+    "tailwindcss": "3.4.15",
+    "tsx": "^4.19.2",
+    "typescript": "5.6.3"
+  }
+}
