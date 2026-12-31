@@ -5,7 +5,7 @@ import type { Scene, Storyboard } from "@/types/storyboard";
 import { CharacterComponent, CHARACTER_VIEWBOX, CHARACTER_ASPECT } from "@/components/Character";
 import { KineticTypography, SceneTransition, VisualElementRenderer, type TimedWord } from "@/components/SceneElements";
 
-const { fontFamily } = loadFont();
+const { fontFamily } = loadFont("normal", { weights: ["500", "700"], subsets: ["latin"] });
 
 export type Layout = "portrait" | "landscape";
 
