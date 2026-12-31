@@ -1,11 +1,14 @@
 import React from "react";
-import { AbsoluteFill, Audio, Sequence, staticFile, useCurrentFrame, useVideoConfig, spring } from "remotion";
-import { loadFont } from "@remotion/google-fonts/Fredoka";
+import { AbsoluteFill, Audio, continueRender, delayRender, Sequence, staticFile, useCurrentFrame, useVideoConfig, spring } from "remotion";
 import type { Scene, Storyboard } from "@/types/storyboard";
 import { CharacterComponent, CHARACTER_VIEWBOX, CHARACTER_ASPECT } from "@/components/Character";
 import { KineticTypography, SceneTransition, VisualElementRenderer, type TimedWord } from "@/components/SceneElements";
 
-const { fontFamily } = loadFont("normal", { weights: ["500", "700"], subsets: ["latin"] });
+// Font lokal (public/fonts) agar render tidak bergantung internet
+const fontFamily = "Fredoka, system-ui, sans-serif";
+const font = new FontFace("Fredoka", `url(${staticFile("fonts/Fredoka.woff2")})`, { weight: "300 700" });
+const fontHandle = delayRender("Memuat font Fredoka");
+font.load().then((f) => { document.fonts.add(f); continueRender(fontHandle); }).catch((e) => { console.warn(e); continueRender(fontHandle); });
 
 export type Layout = "portrait" | "landscape";
 
