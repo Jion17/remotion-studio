@@ -1,14 +1,19 @@
 import React from "react";
 import { AbsoluteFill, Audio, continueRender, delayRender, Sequence, staticFile, useCurrentFrame, useVideoConfig, spring } from "remotion";
+import { FREDOKA_DATA_URI } from "@/lib/fontData";
 import type { Scene, Storyboard } from "@/types/storyboard";
 import { CharacterComponent, CHARACTER_VIEWBOX, CHARACTER_ASPECT } from "@/components/Character";
 import { KineticTypography, SceneTransition, VisualElementRenderer, type TimedWord } from "@/components/SceneElements";
 
-// Font lokal (public/fonts) agar render tidak bergantung internet
+// Font tertanam (data URI). Ada batas waktu pengaman: render lanjut dengan font cadangan bila gagal.
 const fontFamily = "Fredoka, system-ui, sans-serif";
-const font = new FontFace("Fredoka", `url(${staticFile("fonts/Fredoka.woff2")})`, { weight: "300 700" });
-const fontHandle = delayRender("Memuat font Fredoka");
-font.load().then((f) => { document.fonts.add(f); continueRender(fontHandle); }).catch((e) => { console.warn(e); continueRender(fontHandle); });
+const fontHandle = delayRender("Memuat font Fredoka", { timeoutInMilliseconds: 60000 });
+const safety = setTimeout(() => continueRender(fontHandle), 8000);
+new FontFace("Fredoka", `url(${FREDOKA_DATA_URI})`, { weight: "300 700" })
+  .load()
+  .then((f) => document.fonts.add(f))
+  .catch((e) => console.warn("Font gagal dimuat", e))
+  .finally(() => { clearTimeout(safety); continueRender(fontHandle); });
 
 export type Layout = "portrait" | "landscape";
 
