@@ -5,15 +5,24 @@ import type { Scene, Storyboard } from "@/types/storyboard";
 import { CharacterComponent, CHARACTER_VIEWBOX, CHARACTER_ASPECT } from "@/components/Character";
 import { KineticTypography, SceneTransition, VisualElementRenderer, type TimedWord } from "@/components/SceneElements";
 
-// Font tertanam (data URI). Ada batas waktu pengaman: render lanjut dengan font cadangan bila gagal.
 const fontFamily = "Fredoka, system-ui, sans-serif";
-const fontHandle = delayRender("Memuat font Fredoka", { timeoutInMilliseconds: 60000 });
-const safety = setTimeout(() => continueRender(fontHandle), 8000);
-new FontFace("Fredoka", `url(${FREDOKA_DATA_URI})`, { weight: "300 700" })
-  .load()
-  .then((f) => document.fonts.add(f))
-  .catch((e) => console.warn("Font gagal dimuat", e))
-  .finally(() => { clearTimeout(safety); continueRender(fontHandle); });
+
+/** Muat font tertanam (data URI) di dalam komponen: pola resmi Remotion, dengan batas waktu pengaman. */
+function useFredoka() {
+  const [handle] = React.useState(() => delayRender("Memuat font Fredoka"));
+  React.useEffect(() => {
+    const safety = setTimeout(() => continueRender(handle), 6000);
+    new FontFace("Fredoka", `url(${FREDOKA_DATA_URI})`, { weight: "300 700" })
+      .load()
+      .then((f) => document.fonts.add(f))
+      .catch((e) => console.warn("Font gagal dimuat", e))
+      .finally(() => {
+        clearTimeout(safety);
+        continueRender(handle);
+      });
+    return () => clearTimeout(safety);
+  }, [handle]);
+}
 
 export type Layout = "portrait" | "landscape";
 
@@ -145,6 +154,7 @@ const SceneView: React.FC<{ scene: Scene; layout: Layout; scale: number }> = ({ 
 };
 
 export const Explainer: React.FC<Storyboard & { layout: Layout }> = ({ metadata, scenes, layout }) => {
+  useFredoka();
   const { fps } = useVideoConfig();
   return (
     <AbsoluteFill style={{ ...cssVars(metadata.brandColors), fontFamily, color: "var(--brand-text)" }}>
