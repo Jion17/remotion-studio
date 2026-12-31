@@ -5,13 +5,7 @@
   "main": "index.js",
   "scripts": {
     "dev": "remotion studio",
-    "build": "remotion bundle",
-    "render:shorts": "remotion render src/compositions/ShortsExplainer.tsx out/shorts.mp4 --input-props=storyboard.json",
-    "render:long": "remotion render src/compositions/LongExplainer.tsx out/long.mp4 --input-props=storyboard.json",
-    "render:shorts:local": "bash scripts/render-local.sh shorts",
-    "render:long:local": "bash scripts/render-local.sh long",
-    "upload": "tsx scripts/upload-to-supabase.ts",
-    "lint": "eslint src --ext .ts,.tsx",
+    "render": "tsx scripts/render.ts",
     "typecheck": "tsc --noEmit"
   },
   "keywords": [
@@ -26,6 +20,7 @@
   "dependencies": {
     "@remotion/bundler": "4.0.277",
     "@remotion/cli": "4.0.277",
+    "@remotion/google-fonts": "4.0.277",
     "@remotion/player": "4.0.277",
     "@remotion/renderer": "4.0.277",
     "@remotion/tailwind": "4.0.277",

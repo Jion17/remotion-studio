@@ -72,16 +72,15 @@ export function interpolateSpring(
  * Spring-based scale animation (for breathe/float)
  */
 export function getScaleSpring(frame: number, fps: number, intensity: number = 0.02): number {
-  const s = createSpringValue(frame, fps, springPresets.breathe);
-  return 1 + Math.sin(s * Math.PI * 2) * intensity;
+  // Siklus nafas ~3.4 detik. (Spring murni berhenti setelah settle, jadi pakai sinus agar terus bergerak.)
+  return 1 + Math.sin(((frame / fps) * Math.PI * 2) / 3.4) * intensity;
 }
 
 /**
  * Spring-based Y offset (for floating)
  */
 export function getFloatOffset(frame: number, fps: number, intensity: number = 8): number {
-  const s = createSpringValue(frame, fps, springPresets.float);
-  return Math.sin(s * Math.PI * 2) * intensity;
+  return Math.sin(((frame / fps) * Math.PI * 2) / 2.6) * intensity;
 }
 
 /**
@@ -95,12 +94,11 @@ export function getMouthOpenness(
   isTalking: boolean = false
 ): number {
   if (!isTalking) return 0;
-  
-  // Simple procedural lip-sync: combine audio amplitude with subtle spring
-  const baseOpenness = audioAmplitude * 0.8;
-  const springJitter = createSpringValue(frame, fps, springPresets.headBob) * 0.1;
-  
-  return Math.min(1, Math.max(0, baseOpenness + springJitter));
+
+  // Lip-sync prosedural: dua gelombang tak-sinkron meniru suku kata, diskalakan amplitudo.
+  const wave =
+    Math.abs(Math.sin(frame * 0.9)) * 0.55 + Math.abs(Math.sin(frame * 0.43 + 1)) * 0.35;
+  return Math.min(1, Math.max(0, wave * (0.6 + audioAmplitude * 0.8)));
 }
 
 /**

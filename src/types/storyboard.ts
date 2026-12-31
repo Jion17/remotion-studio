@@ -69,13 +69,24 @@ export const MetadataSchema = z.object({
   brandColors: BrandColorsSchema,
 });
 
+/** Timing per kata, dalam detik RELATIF terhadap awal scene (dari Edge-TTS WordBoundary). */
+export const WordTimingSchema = z.object({
+  word: z.string(),
+  start: z.number(),
+  end: z.number(),
+});
+
 export const SceneSchema = z.object({
   id: z.string(),
   narration: z.string(),
   audioFile: z.string().optional(),
+  /** Detik mulai narasi scene ini di dalam file audio utuh. */
   audioStart: z.number(),
+  /** Detik berakhirnya ucapan (sebelum jeda). */
   audioEnd: z.number(),
+  /** Lama scene tampil (detik), mulai dari audioStart. Scene berikutnya mulai di audioStart + duration. */
   duration: z.number(),
+  words: z.array(WordTimingSchema).optional(),
   character: CharacterSchema.default({}),
   visuals: z.array(VisualElementSchema).default([]),
   background: BackgroundSchema.default({}),

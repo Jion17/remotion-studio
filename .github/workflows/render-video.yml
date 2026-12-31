@@ -1,145 +1,57 @@
-name: Render Remotion Video
+name: Render Video
 
 on:
   repository_dispatch:
     types: [render_video]
   workflow_dispatch:
     inputs:
-      format:
-        description: "Video format"
-        type: choice
-        options: [shorts, long]
+      storyboard_url:
+        description: URL storyboard.json (publik)
         required: true
-        default: "shorts"
-      storyboard_json:
-        description: "Storyboard JSON (base64 encoded)"
-        type: string
+      render_id:
+        description: ID baris video_renders (opsional)
         required: false
 
 env:
-  NODE_VERSION: "20"
-  REMOTION_SERIALIZE: "1"
+  STORYBOARD_URL: ${{ github.event.client_payload.storyboard_url || inputs.storyboard_url }}
+  RENDER_ID: ${{ github.event.client_payload.render_id || inputs.render_id }}
 
 jobs:
   render:
-    name: Render Video
     runs-on: ubuntu-latest
-    timeout-minutes: 60
-    permissions:
-      contents: read
-      id-token: write
-    
+    timeout-minutes: 90
     steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-      
-      - name: Setup Node.js
-        uses: actions/setup-node@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
         with:
-          node-version: ${{ env.NODE_VERSION }}
-          cache: 'npm'
-      
-      - name: Install dependencies
-        run: npm ci
-      
-      - name: Install Chrome for headless rendering
+          node-version: 20
+          cache: npm
+      - run: npm ci
+      - name: Font emoji + library Chrome
         run: |
-          sudo apt-get update
-          sudo apt-get install -y \
-            libnss3 libatk1.0-0 libatk-bridge2.0-0 libcups2 \
-            libdrm2 libxkbcommon0 libxcomposite1 libxdamage1 \
-            libxfixes3 libxrandr2 libgbm1 libasound2
-      
-      - name: Prepare storyboard
-        id: storyboard
-        run: |
-          if [ "${{ github.event_name }}" = "repository_dispatch" ]; then
-            # Extract from repository_dispatch payload
-            echo "${{ toJson(github.event.client_payload.storyboard) }}" > storyboard.json
-            AUDIO_URL="${{ github.event.client_payload.audio_url }}"
-          else
-            # Extract from workflow_dispatch input
-            echo "${{ github.event.inputs.storyboard_json }}" | base64 -d > storyboard.json
-            AUDIO_URL="${{ github.event.inputs.audio_url }}"
-          fi
-          
-          # Validate storyboard
-          node -e "
-            const fs = require('fs');
-            const sb = JSON.parse(fs.readFileSync('storyboard.json'));
-            console.log('Title:', sb.metadata.title);
-            console.log('Format:', sb.metadata.format);
-            console.log('Duration:', sb.metadata.totalDuration, 's');
-            console.log('Scenes:', sb.scenes.length);
-            console.log('Audio:', sb.metadata.audioFile);
-          "
-          
-          echo "storyboard_file=storyboard.json" >> $GITHUB_OUTPUT
-          echo "audio_url=$AUDIO_URL" >> $GITHUB_OUTPUT
-      
-      - name: Download audio file
-        if: steps.storyboard.outputs.audio_url != ''
-        run: |
-          AUDIO_FILE=$(node -e "console.log(JSON.parse(require('fs').readFileSync('storyboard.json')).metadata.audioFile)")
-          mkdir -p public/audio
-          echo "Downloading audio from ${{ steps.storyboard.outputs.audio_url }}"
-          curl -L "${{ steps.storyboard.outputs.audio_url }}" -o "public/audio/$AUDIO_FILE"
-          echo "Audio saved to public/audio/$AUDIO_FILE"
-      
-      - name: Determine composition
-        id: composition
-        run: |
-          FORMAT=$(node -e "console.log(JSON.parse(require('fs').readFileSync('storyboard.json')).metadata.format)")
-          if [ "$FORMAT" = "shorts" ]; then
-            echo "composition=ShortsExplainer" >> $GITHUB_OUTPUT
-            echo "output=shorts.mp4" >> $GITHUB_OUTPUT
-          else
-            echo "composition=LongExplainer" >> $GITHUB_OUTPUT
-            echo "output=long.mp4" >> $GITHUB_OUTPUT
-          fi
-      
-      - name: Render video
-        run: |
-          echo "🎬 Rendering ${{ steps.composition.outputs.composition }}..."
-          npx remotion render \
-            "src/compositions/${{ steps.composition.outputs.composition }}.tsx" \
-            "out/${{ steps.composition.outputs.output }}" \
-            --input-props=storyboard.json \
-            --concurrency=4 \
-            --log-level=info
-      
-      - name: Verify output
-        run: |
-          ls -la out/
-          file out/${{ steps.composition.outputs.output }}
-      
-      - name: Upload to Supabase Storage
-        if: env.SUPABASE_URL != '' && env.SUPABASE_SERVICE_ROLE_KEY != ''
+          sudo apt-get update -y
+          sudo apt-get install -y fonts-noto-color-emoji libnss3 libdbus-1-3 libatk1.0-0 libgbm-dev libasound2t64 libxrandr2 libxkbcommon-dev libxfixes3 libxcomposite1 libxdamage1 libatk-bridge2.0-0 libpango-1.0-0 libcairo2 libcups2
+      - name: Ambil storyboard
+        run: curl -fsSL "$STORYBOARD_URL" -o storyboard.json
+      - name: Render
+        run: npx tsx scripts/render.ts storyboard.json out/final.mp4
+      - name: Upload ke Supabase + update status
+        if: success()
         env:
           SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
-        run: |
-          npx tsx scripts/upload-to-supabase.ts "out/${{ steps.composition.outputs.output }}"
-      
-      - name: Notify n8n / Webhook
-        if: env.N8N_WEBHOOK_URL != ''
+          GITHUB_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: npx tsx scripts/finalize.ts out/final.mp4 completed
+      - name: Tandai gagal
+        if: failure()
         env:
-          N8N_WEBHOOK_URL: ${{ secrets.N8N_WEBHOOK_URL }}
-        run: |
-          VIDEO_URL="${{ steps.upload.outputs.video_url }}"
-          curl -X POST "$N8N_WEBHOOK_URL" \
-            -H "Content-Type: application/json" \
-            -d "{
-              \"status\": \"completed\",
-              \"video_url\": \"$VIDEO_URL\",
-              \"format\": \"${{ steps.composition.outputs.composition }}\",
-              \"github_run_id\": ${{ github.run_id }},
-              \"github_run_url\": \"https://github.com/${{ github.repository }}/actions/runs/${{ github.run_id }}\"
-            }"
-      
-      - name: Upload artifact
-        uses: actions/upload-artifact@v4
+          SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+          GITHUB_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: npx tsx scripts/finalize.ts "" failed
+      - uses: actions/upload-artifact@v4
+        if: success()
         with:
-          name: rendered-video-${{ steps.composition.outputs.output }}
-          path: out/${{ steps.composition.outputs.output }}
-          retention-days: 7
+          name: final-video
+          path: out/final.mp4
+          retention-days: 3

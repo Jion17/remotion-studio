@@ -1,1 +1,5 @@
 node_modules
+out
+.remotion
+public/voiceover.mp3
+storyboard.json

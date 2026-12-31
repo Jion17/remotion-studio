@@ -1,9 +1,18 @@
-import { bundle } from "@remotion/bundler";
-import tailwind from "@remotion/tailwind";
+import path from "node:path";
+import { Config } from "@remotion/cli/config";
+import { enableTailwind } from "@remotion/tailwind";
 
-export default {
-  webpackOverride: (config: any) => {
-    // @remotion/tailwind exports a function that wraps webpack config
-    return (tailwind as any)(config);
-  },
-};
+Config.setEntryPoint("./src/index.ts");
+Config.setVideoImageFormat("jpeg");
+Config.setConcurrency(2);
+
+Config.overrideWebpackConfig((config) => {
+  const tw = enableTailwind(config);
+  return {
+    ...tw,
+    resolve: {
+      ...tw.resolve,
+      alias: { ...(tw.resolve?.alias ?? {}), "@": path.resolve(process.cwd(), "src") },
+    },
+  };
+});
