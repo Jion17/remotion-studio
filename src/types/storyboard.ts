@@ -16,7 +16,24 @@ export const FaceExpressionSchema = z.enum([
 export const CharacterPositionSchema = z.enum(["left", "center", "right"]);
 export const CharacterActionSchema = z.enum(["idle", "talk", "point", "think", "celebrate"]);
 
-export const VisualTypeSchema = z.enum(["icon", "chart", "counter", "text-card", "image"]);
+/**
+ * Diagram beranimasi (pakai `items`): flow (langkah berurutan), compare (A vs B), bars (grafik batang),
+ * list (poin), timeline (urutan waktu), scene (ilustrasi emoji bergerak).
+ */
+export const VisualTypeSchema = z.enum([
+  "icon", "chart", "counter", "text-card", "image",
+  "flow", "compare", "bars", "list", "timeline", "scene",
+]);
+
+export const DiagramItemSchema = z.object({
+  label: z.string(),
+  icon: z.string().optional(),
+  value: z.number().optional(),
+  /** bounce | pulse | spin | float | shake | orbit | grow | slide (untuk type "scene") */
+  motion: z.string().optional(),
+  /** Kata dari narasi; item muncul tepat saat kata ini diucapkan. */
+  cue: z.string().optional(),
+});
 export const VisualAnimationSchema = z.enum(["fade", "slide-up", "pop", "draw", "typewriter"]);
 
 export const BackgroundTypeSchema = z.enum(["gradient", "solid", "particle"]);
@@ -35,6 +52,7 @@ export const VisualElementSchema = z.object({
   type: VisualTypeSchema,
   content: z.string(),
   value: z.number().optional(),
+  items: z.array(DiagramItemSchema).optional(),
   position: z.object({ x: z.number(), y: z.number() }).optional(),
   animation: VisualAnimationSchema.default("fade"),
 });
@@ -108,6 +126,7 @@ export type BackgroundType = z.infer<typeof BackgroundTypeSchema>;
 export type TransitionType = z.infer<typeof TransitionTypeSchema>;
 export type Format = z.infer<typeof FormatSchema>;
 export type AspectRatio = z.infer<typeof AspectRatioSchema>;
+export type DiagramItem = z.infer<typeof DiagramItemSchema>;
 export type Character = z.infer<typeof CharacterSchema>;
 export type VisualElement = z.infer<typeof VisualElementSchema>;
 export type Background = z.infer<typeof BackgroundSchema>;

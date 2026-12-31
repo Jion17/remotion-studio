@@ -3,6 +3,7 @@ import { AbsoluteFill, Audio, continueRender, delayRender, Sequence, staticFile,
 import { FREDOKA_DATA_URI } from "@/lib/fontData";
 import type { Scene, Storyboard } from "@/types/storyboard";
 import { CharacterComponent, CHARACTER_VIEWBOX, CHARACTER_ASPECT } from "@/components/Character";
+import { DiagramRenderer, isDiagram } from "@/components/diagram/DiagramRenderer";
 import { KineticTypography, SceneTransition, VisualElementRenderer, type TimedWord } from "@/components/SceneElements";
 
 const fontFamily = "Fredoka, system-ui, sans-serif";
@@ -61,26 +62,24 @@ const Background: React.FC<{ scene: Scene; frame: number; fps: number }> = ({ sc
       : `linear-gradient(${135 + Math.sin(frame / fps / 4) * 25}deg, ${c?.join(", ") || "var(--brand-background), var(--brand-primary)"})`;
   return (
     <AbsoluteFill style={{ background: bg }}>
-      {scene.background.type === "particle" &&
-        Array.from({ length: 14 }).map((_, i) => {
-          const x = (i * 137) % 100;
-          const y = (((i * 61) % 100) + (frame / fps) * (6 + (i % 5) * 2)) % 110;
-          return (
-            <div
-              key={i}
-              style={{
-                position: "absolute",
-                left: `${x}%`,
-                top: `${110 - y}%`,
-                width: 14 + (i % 4) * 8,
-                height: 14 + (i % 4) * 8,
-                borderRadius: "50%",
-                background: "var(--brand-accent)",
-                opacity: 0.14,
-              }}
-            />
-          );
-        })}
+      {Array.from({ length: 9 }).map((_, i) => {
+        const t = frame / fps;
+        const size = 90 + ((i * 53) % 150);
+        const x = (i * 211) % 100;
+        const y = (i * 137) % 100;
+        const shape = i % 3;
+        return (
+          <div
+            key={i}
+            style={{
+              position: "absolute", left: `${x}%`, top: `${y}%`, width: size, height: size,
+              borderRadius: shape === 0 ? "50%" : shape === 1 ? "28%" : 0,
+              background: i % 2 ? "var(--brand-accent)" : "var(--brand-text)",
+              opacity: 0.07, transform: `translate(${Math.sin(t * 0.5 + i) * 40}px, ${Math.cos(t * 0.4 + i * 2) * 50}px) rotate(${t * (10 + i * 3) * (i % 2 ? 1 : -1)}deg)`,
+            }}
+          />
+        );
+      })}
     </AbsoluteFill>
   );
 };
@@ -92,6 +91,9 @@ const SceneView: React.FC<{ scene: Scene; layout: Layout; scale: number }> = ({ 
   const talking = t >= 0.05 && t <= scene.audioEnd - scene.audioStart + 0.1;
   const intro = spring({ frame, fps, config: { damping: 200 }, durationInFrames: Math.round(scene.transition.duration * fps) || 1 });
   const portrait = layout === "portrait";
+  const diagram = scene.visuals.find(isDiagram);
+  const words = getWords(scene);
+  const speechEnd = Math.max(1.5, scene.audioEnd - scene.audioStart);
   const unit = portrait ? 1 : 0.8;
 
   const charH = portrait ? height * 0.36 : height * 0.82;
@@ -108,8 +110,8 @@ const SceneView: React.FC<{ scene: Scene; layout: Layout; scale: number }> = ({ 
             position: "absolute",
             left: portrait ? 60 : width * 0.44,
             right: portrait ? 60 : 60,
-            top: portrait ? 130 : 90,
-            height: portrait ? height * 0.34 : height * 0.5,
+            top: portrait ? 110 : 70,
+            height: portrait ? height * (diagram ? 0.44 : 0.34) : height * 0.62,
             display: "flex",
             flexWrap: "wrap",
             alignItems: "center",
@@ -118,9 +120,13 @@ const SceneView: React.FC<{ scene: Scene; layout: Layout; scale: number }> = ({ 
             gap: 30 * unit,
           }}
         >
-          {scene.visuals.map((v, i) => (
-            <VisualElementRenderer key={i} element={v} frame={frame} fps={fps} delayFrames={Math.round(0.25 * fps) + i * 9} unit={scene.visuals.length > 2 ? unit * 0.7 : unit} />
-          ))}
+          {diagram ? (
+            <DiagramRenderer element={diagram} words={words} speechEnd={speechEnd} frame={frame} fps={fps} unit={unit} vertical={portrait} />
+          ) : (
+            scene.visuals.map((v, i) => (
+              <VisualElementRenderer key={i} element={v} frame={frame} fps={fps} delayFrames={Math.round(0.25 * fps) + i * 9} unit={scene.visuals.length > 2 ? unit * 0.7 : unit} />
+            ))
+          )}
         </div>
 
         {/* Karakter */}
@@ -146,7 +152,7 @@ const SceneView: React.FC<{ scene: Scene; layout: Layout; scale: number }> = ({ 
             justifyContent: "center",
           }}
         >
-          <KineticTypography words={getWords(scene)} frame={frame} fps={fps} fontSize={portrait ? 74 : 60} maxWords={portrait ? 3 : 5} />
+          <KineticTypography words={words} frame={frame} fps={fps} fontSize={portrait ? 74 : 60} maxWords={portrait ? 3 : 5} />
         </div>
       </SceneTransition>
     </AbsoluteFill>
