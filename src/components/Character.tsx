@@ -1,3 +1,4 @@
+import {MascotBody, type Mascot} from "./character/Mascot";
 import React from "react";
 import type { Character } from "@/types/storyboard";
 import { springPresets, createSpringValue, getMouthOpenness, getBlinkState, getScaleSpring, getFloatOffset } from "@/lib/spring";
@@ -16,6 +17,7 @@ interface CharacterProps {
   isTalking: boolean;
   audioAmplitude?: number;
   scale?: number;
+  mascot?: Mascot;
   motion?: {lean:number; lift:number; hand:number};
 }
 
@@ -33,7 +35,7 @@ export const CharacterComponent: React.FC<CharacterProps> = ({
   isTalking,
   audioAmplitude = 0.5,
   scale = 1,
-  motion,
+  motion, mascot,
 }) => {
   const { expression, action } = character;
   const t = frame / fps;
@@ -66,6 +68,7 @@ export const CharacterComponent: React.FC<CharacterProps> = ({
     <g>
       <ellipse cx={0} cy={236} rx={92} ry={14} fill="rgba(0,0,0,0.22)" />
       <g transform={`translate(0, ${236 + floatY + (motion?.lift ?? 0)}) rotate(${motion?.lean ?? 0}) scale(${sc}) translate(0, -236)`}>
+        {mascot ? <MascotBody {...{mascot,expression,blink,mouth,left,right,t}}/> : <>
         <ellipse cx={-36} cy={224} rx={32} ry={14} fill="var(--brand-secondary)" />
         <ellipse cx={36} cy={224} rx={32} ry={14} fill="var(--brand-secondary)" />
         <rect x={-70} y={80} width={140} height={142} rx={52} fill="var(--brand-primary)" stroke="var(--brand-secondary)" strokeWidth={6} />
@@ -83,6 +86,7 @@ export const CharacterComponent: React.FC<CharacterProps> = ({
         <Eyes expression={expression} blink={blink} />
         <Brows expression={expression} />
         <Mouth expression={expression} openness={mouth} />
+        </>}
         {thinking && (
           <g opacity={intro}>
             <circle cx={140} cy={-120} r={7} fill="var(--brand-text)" />

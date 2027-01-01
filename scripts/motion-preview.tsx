@@ -1,4 +1,6 @@
 // Bundle with scripts/build-preview.cjs for the dashboard.
+export {studio,library} from "./mascot-studio";
+import type {Mascot} from "../src/components/character/Mascot";
 import React from "react";
 import {createRoot} from "react-dom/client";
 import {CharacterComponent, CHARACTER_VIEWBOX} from "../src/components/Character";
@@ -11,10 +13,10 @@ const labels = {trace:"Sapuan garis",scan:"Pemindaian",hop:"Lompatan",drift:"Mel
 const theme = Object.fromEntries(Object.entries(brandPresets.default).map(([k,v])=>["--brand-"+k,v]));
 const words=[{word:"Pagi",start:.3,end:.9},{word:"Siang",start:1.2,end:1.6},{word:"Sore",start:2.1,end:2.6}];
 
-export function mount(el:HTMLElement,pack:string,style:string){
+export function mount(el:HTMLElement,pack:string,style:string,mascot?:Mascot){
   const profile=profiles.get(style);
-  if(!profile)return;
-  const root=createRoot(el),skill={pack,style};
+  if(!profile&&!mascot)return;
+  const root=createRoot(el),skill=profile?{pack,style}:undefined;
   let request=0, start=performance.now(),last=-1;
   const paused=window.matchMedia("(prefers-reduced-motion: reduce)").matches;
   function draw(now:number){
@@ -28,7 +30,7 @@ export function mount(el:HTMLElement,pack:string,style:string){
         <svg role="img" aria-label="Pratinjau gerakan maskot dan diagram" viewBox="0 0 1280 580"
           style={{...theme,width:"100%",display:"block",borderRadius:12,background:"linear-gradient(135deg,#0F172A,#1E3A8A)"}}>
           <svg x={16} y={20} width={490} height={530} viewBox={CHARACTER_VIEWBOX}>
-            <CharacterComponent character={{expression:"happy",position:"center",scale:1,action:"point"}} motion={motion} frame={frame} fps={30} isTalking={t<3}/>
+            <CharacterComponent mascot={mascot} character={{expression:"neutral",position:"center",scale:1,action:"point"}} motion={motion} frame={frame} fps={30} isTalking={t<3}/>
           </svg>
           <foreignObject x={500} y={0} width={780} height={580}>
             <div style={{height:580,display:"flex",alignItems:"center",fontFamily:"system-ui",color:"white",...motion?.visual}}>
@@ -37,7 +39,7 @@ export function mount(el:HTMLElement,pack:string,style:string){
             </div>
           </foreignObject>
         </svg>
-        <small>{labels[profile!.kind]} · {profile!.cadence ? profile!.cadence+" langkah/detik" : "Gerak halus"}</small>
+        <small>{profile ? labels[profile.kind]+" · "+(profile.cadence ? profile.cadence+" langkah/detik" : "Gerak halus") : "Gerak bawaan"}</small>
       </>);
     }
     if(!paused) request=requestAnimationFrame(draw);

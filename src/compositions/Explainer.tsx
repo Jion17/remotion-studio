@@ -86,7 +86,7 @@ const Background: React.FC<{ scene: Scene; frame: number; fps: number }> = ({ sc
   );
 };
 
-const SceneView: React.FC<{ scene: Scene; layout: Layout; scale: number; skill: Storyboard["metadata"]["visualSkill"] }> = ({ scene, layout, scale, skill }) => {
+const SceneView: React.FC<{ scene: Scene; layout: Layout; scale: number; mascot: Storyboard["metadata"]["mascot"]; skill: Storyboard["metadata"]["visualSkill"] }> = ({ scene, layout, scale, skill, mascot }) => {
   const frame = useCurrentFrame(); // lokal terhadap Sequence
   const { fps, width, height } = useVideoConfig();
   const t = frame / fps;
@@ -142,7 +142,7 @@ const SceneView: React.FC<{ scene: Scene; layout: Layout; scale: number; skill: 
           height={charH}
           style={{ position: "absolute", left: width * charX - charW / 2, bottom: portrait ? height * 0.1 : 30, overflow: "visible" }}
         >
-          <CharacterComponent motion={motion} character={scene.character} frame={frame} fps={fps} isTalking={talking} audioAmplitude={0.5} scale={scale} />
+          <CharacterComponent mascot={mascot} motion={motion} character={scene.character} frame={frame} fps={fps} isTalking={talking} audioAmplitude={0.5} scale={scale} />
         </svg>
 
         {/* Subtitle */}
@@ -172,7 +172,7 @@ export const Explainer: React.FC<Storyboard & { layout: Layout }> = ({ metadata,
     <AbsoluteFill style={{ ...cssVars(metadata.brandColors), fontFamily, color: "var(--brand-text)" }}>
       {scenes.map((s) => (
         <Sequence key={s.id} from={Math.round(s.audioStart * fps)} durationInFrames={Math.max(1, Math.round(s.duration * fps))}>
-          <SceneView scene={s} layout={layout} scale={1} skill={metadata.visualSkill} />
+          <SceneView scene={s} layout={layout} scale={1} mascot={metadata.mascot} skill={metadata.visualSkill} />
         </Sequence>
       ))}
       <Audio src={audioSrc(metadata.audioFile)} />

@@ -1,3 +1,4 @@
+import {MascotSchema} from "../components/character/Mascot";
 import { z } from "zod";
 
 /**
@@ -85,6 +86,7 @@ export const MetadataSchema = z.object({
   width: z.number(),
   height: z.number(),
   brandColors: BrandColorsSchema,
+  mascot: MascotSchema.optional(),
   visualSkill: z.object({pack:z.string().max(100), style:z.string().regex(/^[a-z0-9-]{1,100}$/), source:z.string().optional()}).optional(),
 });
 
