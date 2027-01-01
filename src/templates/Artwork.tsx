@@ -40,7 +40,7 @@ export const Artwork: React.FC<{skill: Skill; scene: Scene; portrait: boolean}> 
   const items = visual?.items?.slice(0,5) ?? [];
   const values = items.map(i=>i.value ?? 0);
   const max = Math.max(...values,1);
-  const isChart = family === "chart" && values.some(v=>v>0) && values.every(v=>v>=0);
+  const isChart = family === "chart" && visual?.type === "list" && items.every(i=>typeof i.value === "number") && values.some(v=>v>0) && values.every(v=>v>=0);
   const icon = items[0]?.icon || (visual?.type === "icon" ? visual.content : "");
   const art = <svg width="100%" height="100%" viewBox="0 0 900 760">
     <defs>
@@ -58,6 +58,11 @@ export const Artwork: React.FC<{skill: Skill; scene: Scene; portrait: boolean}> 
          return <rect key={i} x={x} y={y+Math.sin(t+i)*12} width={size} height={size} fill={accent}
            opacity=".14" rx={family==="pixel"?0:size/2}/>;
        })}
+      {family==="chart" && !isChart && <g transform="translate(450 380)">
+        {[345,320,295].map((r,i)=><circle key={r} r={r} fill="none" stroke={i%2?secondary:accent}
+          strokeWidth={i===0?10:4} opacity={.8-i*.15} pathLength={1} strokeDasharray=".18 .07"
+          transform={`rotate(${(i%2?1:-1)*t*(12+i*8)})`}/>)}
+      </g>}
       {family==="route" && <g fill={accent}>
         <path d="M40 575Q200 350 430 410T845 135" fill="none" stroke={secondary} strokeWidth={9}
           pathLength={1} strokeDasharray="1" strokeDashoffset={1-eio(time)}/>
