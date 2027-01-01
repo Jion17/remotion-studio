@@ -93,6 +93,7 @@ const ShotView:React.FC<{shot:Shot;t:number;len:number;words:TimedWord[];sceneT:
  const cw=(c:Cast)=>(c.who==='mascot'?330:330*(LOOKS[c.who]?.scale??1))+(['nose','swat'].includes(c.pose)?180:['point','shrug','wave','sit'].includes(c.pose)?110:0);
  const spread=(p:Prop)=>p.count>1?Math.min(4,p.count)*.62+.4:1;
  const pw=(p:Prop)=>190*SIZE[p.size]*spread(p);
+ const pl=(p:Prop)=>Math.max(pw(p),p.act!=='none'||p.thinks?0:labelW(p)+30);
  const {pos,total}=slots([...cast.map(c=>({x:c.x,w:cw(c)})),...ground.map(p=>({x:p.x,w:pw(p)}))],base);
  const fit=Math.max(1,total/(base*.94));
  const alone=!cast.length&&!ground.length;
@@ -100,7 +101,7 @@ const ShotView:React.FC<{shot:Shot;t:number;len:number;words:TimedWord[];sceneT:
  const tallest=Math.max(0,...cast.map(headTop),...ground.map(p=>190*SIZE[p.size]));
 
  // Benda melayang: dideretkan per ketinggian, di atas kepala tokoh.
- const air=floating.map(p=>{const same=floating.filter(q=>q.level===p.level),s=slots(same.map(q=>({x:q.x,w:pw(q)})),base),o=s.pos[same.indexOf(p)],k=Math.min(1,base*.9/Math.max(1,s.total));
+ const air=floating.map(p=>{const same=floating.filter(q=>q.level===p.level),s=slots(same.map(q=>({x:q.x,w:pl(q)})),base),o=s.pos[same.indexOf(p)],k=Math.min(1,base*.9/Math.max(1,s.total));
   const y=alone?(floating.some(q=>q.level!==p.level)?(p.level==='sky'?-820:-330):-560):p.level==='sky'?-Math.max(960,tallest+190*SIZE[p.size]*k*.5+70):-Math.max(560,Math.min(tallest+190*SIZE[p.size]*k*.5+40,980));
   return {x:o.x*k,y,k};});
 
@@ -114,13 +115,13 @@ const ShotView:React.FC<{shot:Shot;t:number;len:number;words:TimedWord[];sceneT:
  const near=shot.camera!=='wide'&&focus;
  // Beberapa benda berinteraksi: semua harus tetap terlihat, jangan potong lawan mainnya.
  if(near&&!cast.length&&shot.props.length>1){
-  const ext=[...floating.map((p,i)=>[air[i].x,pw(p)*air[i].k/2]),...ground.map((p,i)=>[pos[i].x,pw(p)/2])],lo=Math.min(...ext.map(([x,w])=>x-w)),hi=Math.max(...ext.map(([x,w])=>x+w));
+  const ext=[...floating.map((p,i)=>[air[i].x,pl(p)*air[i].k/2]),...ground.map((p,i)=>[pos[i].x,pw(p)/2])],lo=Math.min(...ext.map(([x,w])=>x-w)),hi=Math.max(...ext.map(([x,w])=>x+w));
   focus.x=(lo+hi)/2;focus.z=Math.min(focus.z,Math.max(.6,base*.93/(hi-lo)));
   if(floating.length)focus.y=air.reduce((a,b)=>a+b.y,0)/air.length*(ground.length?.55:1);}
  if(near){fx=focus.x;fy=focus.y;zoom=!cast.length&&shot.props.length>1?focus.z:Math.max(zoom,focus.z);}
  // Hewan sendirian dari dekat: kamera mendekat ke wajahnya supaya ekspresinya terbaca.
  const solo=shot.props.length===1&&!cast.length?shot.props[0]:null;
- if(near&&close&&solo&&EYES[solo.kind]&&!solo.thinks&&!solo.label&&solo.count===1){fx+=EYES[solo.kind].at[0][0]*SIZE[solo.size]*.45;zoom=Math.min(2.2,base*1.15/pw(solo));}
+ if(near&&close&&solo&&EYES[solo.kind]&&!solo.thinks&&!solo.label&&solo.count===1){fx+=(solo.flip?-1:1)*EYES[solo.kind].at[0][0]*SIZE[solo.size]*.45;zoom=Math.min(2.2,base*1.15/pw(solo));}
  // Dekat ke tokoh: benda melayang pindah ke samping kepala supaya ikut dalam bingkai.
  const onCast=!!near&&(ci>=0||gi<0&&ai<0&&cast.length>0);
  if(!near&&cast.length>1&&floating.length){
@@ -145,6 +146,9 @@ const ShotView:React.FC<{shot:Shot;t:number;len:number;words:TimedWord[];sceneT:
  const cy=near?height*(portrait?.43:.5):height*groundAt,wy=near?fy:0;
  const cam=(depth:number)=>`translate(${width/2+drift*depth*S} ${cy}) scale(${S*(1+(z-1)*depth)}) translate(${-fx*depth} ${-wy*(near?1:0)})`;
 
+ // Batas bingkai dalam satuan dunia: label, balon, dan efek tidak boleh melewatinya.
+ const half=base/2/z-45,topY=(near?wy:0)-cy/(S*z),lowY=(near?wy:0)+(height*(portrait?.735:.83)-cy)/(S*z);
+ const inX=(x:number,w:number)=>w/2>=half?fx:Math.max(fx-half+w/2,Math.min(fx+half-w/2,x));
  const talker=cast.findIndex(c=>c.pose==='talk'||c.says);
  const artOf=(kind:string,sc:number)=><g transform={`scale(${sc})`}><PropArt p={{kind,x:0,level:'mid',size:'m',motion:'none',count:1,act:'none'}} art={art} t={t} scale={sc} blink={1}/></g>;
  const renderProp=(p:Prop,x:number,y:number,k:number,key:string,grounded:boolean)=>{
@@ -157,18 +161,18 @@ const ShotView:React.FC<{shot:Shot;t:number;len:number;words:TimedWord[];sceneT:
     case 'spin':rot=q*130;break; case 'float':dy=Math.sin(q*2.2)*26;rot=Math.sin(q*1.5)*6;break;
     case 'grow':sc=interpolate(t,[0,len*.8],[.45,1.15],{extrapolateRight:'clamp'});break; case 'shrink':sc=interpolate(t,[0,len*.8],[1.1,.35],{extrapolateRight:'clamp'});break;
     case 'drop':dy=-1500*(1-spring({frame:frame-i*4,fps,config:{damping:13,stiffness:90}}));break;
-    case 'pass':dx=interpolate(t,[0,len],[-base*.62,base*.62])*(p.x>.3?-1:1);dy=Math.sin(q*5)*16;break; case 'pulse':sc=1+Math.sin(q*6)*.09;break;
+    case 'pass':dx=interpolate(t,[0,len],[-base*.62,base*.62])*(p.x>.3?-1:1);dy=Math.sin(q*5)*16;break; case 'swim':dx=(p.flip?1:-1)*(['chicken','cow','goat','bird','elephant','snake','turtle','giraffe','horse'].includes(p.kind)?-1:1)*(push-.5)*Math.min(300,Math.max(0,2*half-pw(p)));dy=Math.sin(q*2.4)*22;rot=Math.sin(q*2.4)*3;break; case 'pulse':sc=1+Math.sin(q*6)*.09;break;
    }
-   if(p.act==='sleep'||p.act==='drowsy'){dx=0;rot=Math.sin(q*.9)*(p.act==='sleep'?5:3)+(p.act==='sleep'?4:0);dy=Math.sin(q*1.1)*(grounded?0:20);sc=1+Math.sin(q*1.8)*.022;}
+   if(p.act==='sleep'||p.act==='drowsy'){dx=0;rot=(Math.sin(q*.9)*(p.act==='sleep'?5:3)+(p.act==='sleep'?4:0))*(grounded?.25:1);dy=Math.sin(q*1.1)*(grounded?0:20);sc=1+Math.sin(q*1.8)*.022;}
    if(p.act==='scared')dx+=Math.sin(q*44)*8; if(p.act==='alert')dy-=Math.max(0,Math.sin(Math.min(1,t*2.6)*3.14))*70; if(p.act==='happy')dy-=Math.abs(Math.sin(q*5.5))*46;
-   return <g key={i} transform={`translate(${x+ox+dx} ${y+oy+dy}) rotate(${rot} 0 ${grounded&&p.motion!=='spin'?0:0}) scale(${s*sc*(p.motion==='drop'||p.motion==='pass'?1:born)})`}><g transform={grounded?'translate(0 -96)':undefined}><PropArt {...{p,art,t,blink:blinkAt(t,key+i)}} scale={s}/></g></g>;
+   return <g key={i} transform={`translate(${x+ox+dx} ${y+oy+dy}) rotate(${rot} 0 ${grounded&&p.motion!=='spin'?0:0}) scale(${s*sc*(p.motion==='drop'||p.motion==='pass'?1:born)})`}><g transform={`${grounded?'translate(0 -96)':''} scale(${p.flip?-1:1} 1)`}><PropArt {...{p,art,t,blink:blinkAt(t,key+i)}} scale={s}/></g></g>;
   });
   const lw=labelW(p),busy=p.act!=='none'||!!p.thinks,ly=busy?(grounded?62:78*s+70):grounded?-200*s-(p.count>4?120*s:0)-58:-112*s*(p.count>4?1.8:1)-60;
-  const eye=EYES[p.kind]?.at[0]??[0,-40],hx=x+eye[0]*s,hy=y+(grounded?-96*s:0)+(eye[1]-34)*s;
+  const eye=EYES[p.kind]?.at[0]??[0,-40],hx=x+(p.flip?-1:1)*eye[0]*s,bp=Math.min(1.25,Math.max(.8,s/2.6)),fk=Math.max(.8,Math.min(1.5,s/2.2)),lk=born*Math.min(1,Math.max(.65,k)),hy=y+(grounded?-96*s:0)+(eye[1]-34)*s;
   return <g key={key}>{grounded&&<ellipse cx={x} cy={4} rx={92*s*spread(p)} ry={16*Math.sqrt(s)+4} fill={INK} opacity={p.motion==='drop'||p.motion==='pass'?0:.26}/>}{p.act==='glow'&&<ActFx act="glow" x={x} y={y+(grounded?-96*s:0)} s={s} t={t}/>}{copies}
-   {p.act!=='none'&&p.act!=='glow'&&<ActFx act={p.act} x={p.act==='charge'&&p.thinks?x-40:hx} y={p.act==='charge'&&p.thinks?y+(grounded?250:78*s+230):hy} s={s} t={t} len={len}/>}
-   {p.thinks&&<Bubble x={hx+60} y={hy-24} p={Math.min(1.25,Math.max(.8,s/2.6))*spring({frame:frame-10,fps,config:{damping:12,stiffness:170}})} limit={base*.5/(near?z:1)} cx0={near?fx:0} node={artOf(p.thinks,.95)}/>}
-   {p.label&&<g transform={`translate(${x} ${y+ly}) scale(${born*Math.min(1,Math.max(.65,k))})`}><rect x={-lw/2} y="-40" width={lw} height="76" rx="14" fill="#FFFDF6" stroke={INK} strokeWidth="8"/><text y="16" textAnchor="middle" fontSize="46" fontWeight="700" fill={INK}>{p.label}</text></g>}
+   {p.act!=='none'&&p.act!=='glow'&&<ActFx act={p.act} x={p.act==='charge'?inX(p.thinks?x:hx+40,270*fk)-40:inX(hx,230*fk)} y={p.act==='charge'&&p.thinks?y+(grounded?250:78*s+230):Math.max(hy,topY+(p.act==='charge'?175:190)*fk)} s={s} t={t} len={len}/>}
+   {p.thinks&&<Bubble x={hx+60} y={Math.max(hy-24,topY+340*bp)} p={bp*spring({frame:frame-10,fps,config:{damping:12,stiffness:170}})} limit={base*.5/(near?z:1)} cx0={near?fx:0} node={artOf(p.thinks,.95)}/>}
+   {p.label&&<g transform={`translate(${inX(x,lw*lk)} ${Math.min(lowY-40,Math.max(topY+75,y+ly))}) scale(${lk})`}><rect x={-lw/2} y="-40" width={lw} height="76" rx="14" fill="#FFFDF6" stroke={INK} strokeWidth="8"/><text y="16" textAnchor="middle" fontSize="46" fontWeight="700" fill={INK}>{p.label}</text></g>}
   </g>;};
  const limit=Math.max(base*.47/(near?z:1/fit),200);
  return <svg width={width} height={height} style={{position:'absolute',inset:0}}>

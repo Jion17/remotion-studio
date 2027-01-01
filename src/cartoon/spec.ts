@@ -5,11 +5,11 @@ import {LAYER_RE} from './art';
 export const PEOPLE=['raka','sari','darmo','wati','bimo','maya','ujang','mascot'] as const;
 export const POSES=['idle','talk','wave','point','think','cheer','shock','hold','drink','shrug','angry','run','sleepy','scratch','sit','nose','swat','itch'] as const;
 export const MOODS=['neutral','happy','laugh','sad','angry','shock','sleepy','confused','smug','dizzy'] as const;
-export const SETS=['village','city','kitchen','living_room','bedroom','classroom','lab','office','farm','beach','underwater','underground','space','brain','body','forest','market','sky','studio'] as const;
+export const SETS=['village','city','kitchen','living_room','bedroom','classroom','lab','office','farm','beach','underwater','pond','underground','space','brain','body','skin','forest','market','sky','studio'] as const;
 export const TIMES=['day','sunset','night'] as const;
 export const CAMERAS=['wide','medium','close'] as const;
 export const LEVELS=['ground','mid','sky'] as const;
-export const PROP_MOTIONS=['none','bounce','shake','spin','float','grow','shrink','drop','pass','pulse'] as const;
+export const PROP_MOTIONS=['none','bounce','shake','spin','float','grow','shrink','drop','pass','pulse','swim'] as const;
 /** Akting pemeran utama: informasi ditunjukkan lewat tubuhnya, bukan lewat tokoh baru. */
 export const ACTS=['none','drowsy','sleep','alert','happy','scared','charge','glow'] as const;
 export const SIZES=['s','m','l','xl'] as const;
@@ -26,6 +26,7 @@ export const PropSchema=z.object({
  motion:z.enum(PROP_MOTIONS).default('none'), mood:z.enum(MOODS).optional(),
  count:z.number().int().min(1).max(9).default(1), label:z.string().max(28).optional(),
  act:z.enum(ACTS).default('none'), thinks:z.string().max(40).optional(),
+ flip:z.boolean().optional(),
  /** Warna badan untuk makhluk `blob`, pembeda antar zat. */
  color:z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
 });
