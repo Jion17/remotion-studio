@@ -88,6 +88,7 @@ export const MetadataSchema = z.object({
   brandColors: BrandColorsSchema,
   mascot: MascotSchema.optional(),
   visualSkill: z.object({pack:z.string().max(100), style:z.string().regex(/^[a-z0-9-]{1,100}$/), source:z.string().optional()}).optional(),
+  styleBrief: z.string().max(600).optional(),
 });
 
 /** Timing per kata, dalam detik RELATIF terhadap awal scene (dari Edge-TTS WordBoundary). */
