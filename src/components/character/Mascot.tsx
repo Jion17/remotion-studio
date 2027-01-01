@@ -18,12 +18,18 @@ const Custom=Base.extend({
   layers:z.array(z.tuple([z.union([hex,z.enum(["color","accent"])]),z.string().regex(/^M[MLQCHVZ0-9., +\s-]{2,499}$/)])).min(4).max(24),
   details:z.record(z.enum(["headphones","crown","leaves","scarf","glasses","bow","star","horns","wings","flowers"]),z.union([hex,z.literal("accent")])).optional(),
 });
-export const MascotSchema=z.discriminatedUnion("v",[Base,Custom]);
+const Child=Base.extend({
+  v:z.literal(3),kind:z.literal("child"),idea:z.string().max(1000).default(""),
+  child:z.enum(["boy","girl"]),hair:z.enum(["straight","curly"]),glasses:z.enum(["round","square","none"]),
+  skin:hex,hairColor:hex,frameColor:hex,
+});
+export const MascotSchema=z.discriminatedUnion("v",[Base,Custom,Child]);
 export type Mascot=z.infer<typeof MascotSchema>;
 type Pose={mascot:Mascot; expression:FaceExpression; blink:number; mouth:number; left:number; right:number; t:number};
 const ink='#17243A',cream='#FFF4DB';
 const edge={stroke:ink,strokeWidth:7,strokeLinejoin:'round' as const,strokeLinecap:'round' as const};
 export const MascotBody:React.FC<Pose>=({mascot,expression,blink,mouth,left,right,t})=>{
+ if(mascot.v===3)return <ChildBody {...{mascot,expression,blink,mouth,left,right,t}}/>;
  if(mascot.v===2)return <Freeform {...{mascot,expression,blink,mouth,left,right,t}}/>;
  const {color,accent,kind,gear,shape}=mascot;
  const round=shape==='round',tall=shape==='tall',robot=kind==='bot';
@@ -124,6 +130,80 @@ function Freeform({mascot:m,expression,blink,mouth,left,right,t}:Omit<Pose,'masc
   {[left,right].map((angle,i)=><g key={i} transform={`translate(${i?280:120} 310) rotate(${angle})`}>
     <rect x="-16" y="-7" width="32" height="84" rx="16" fill={m.color} {...edge}/>
     <circle cy="76" r="21" fill={cream} {...edge}/>
+  </g>)}
+ </g>;
+}
+
+const curls=[
+ [-103,-41,29],[-110,-79,33],[-102,-116,34],[-73,-140,37],[-40,-156,32],[-5,-158,40],
+ [35,-155,33],[70,-143,38],[101,-117,31],[111,-84,32],[104,-48,27],
+ [-86,-98,30],[-53,-112,31],[-19,-107,34],[17,-117,35],[51,-115,31],[84,-99,30],
+ [-64,-82,19],[-29,-77,18],[16,-86,19],[74,-79,17]
+];
+function ChildBody({mascot:m,expression,blink,mouth,left,right,t}:Omit<Pose,'mascot'>&{mascot:z.infer<typeof Child>}){
+ const {skin,hairColor,frameColor,color,accent}=m;
+ const curly=m.hair==='curly',girl=m.child==='girl';
+ const scale=m.shape==='mini'?1:m.shape==='tall'?.85:1.06;
+ const sway=Math.sin(t*2.7), eyes=expression==='thinking'?-6:expression==='pointing'?4:0;
+ const line={...edge,strokeWidth:5};
+ return <g style={{'--brand-background':ink,'--brand-accent':'#F46876'} as React.CSSProperties}>
+  {[-1,1].map(s=><g key={s} transform={`scale(${s} 1)`}>
+   <rect x="9" y="146" width="45" height="72" rx="15" fill={accent} {...line}/>
+   <path d="M15 190H49" stroke="#ffffff" strokeOpacity=".21" strokeWidth="9"/>
+   <path d="M11 207Q33 194 55 202Q85 210 78 230H11Z" fill="#FFFBED" {...line}/>
+   <path d="M12 218H78V228H12Z" fill={color}/>
+   <path d="M39 201L34 210M50 202L45 211" {...line}/>
+  </g>)}
+  <path d="M-59 83Q-90 63 -71 48Q-35 25 0 48Q46 25 74 54Q87 69 58 89L65 154Q58 169 0 165Q-58 169 -65 154Z" fill={color} {...line}/>
+  <path d="M-55 150Q0 158 55 150" stroke={ink} opacity=".22" strokeWidth="11" fill="none"/>
+  <path d="M-42 135L-30 112H30L42 135Z" fill={ink} opacity=".16"/>
+  <path d="M-17 74L-20 102M17 74L20 95" stroke="#fff8db" strokeWidth="5" strokeLinecap="round"/>
+  <path d="M-30 62Q0 99 30 62" fill={skin} {...line}/>
+  {m.gear==='star'&&<path d="M0 85L7 100L23 101L11 113L15 130L0 121L-15 130L-11 113L-23 101L-7 100Z" fill="#FFD05A" {...line}/>}
+  <g transform={`translate(0 ${m.shape==='tall'?-37:-23}) rotate(${1.8*sway}) scale(${scale})`}>
+   {girl&&[-1,1].map(s=><g key={s} transform={`scale(${s} 1) rotate(${sway*4} 98 -60)`}>
+    <ellipse cx="125" cy="-44" rx="42" ry="55" fill={hairColor} {...line}/>
+    <circle cx="110" cy="-74" r="14" fill={color} {...line}/>
+   </g>)}
+   <ellipse cy="-58" rx="131" ry="108" fill={hairColor} {...line}/>
+   {[-1,1].map(s=><g key={s} transform={`scale(${s} 1)`}>
+    <ellipse cx="114" cy="10" rx="23" ry="29" fill={skin} {...line}/>
+    <path d="M115 0Q133 -3 122 19" fill="none" stroke="#AC513B" strokeOpacity=".55" strokeWidth="6" strokeLinecap="round"/>
+   </g>)}
+   <path d="M-114 -40Q-114 -127 0 -125Q114 -127 114 -40L113 12Q108 99 0 99Q-108 99 -113 12Z" fill={skin} {...line}/>
+   <path d="M-105 12Q-84 82 0 85Q84 82 105 12Q103 91 0 96Q-103 91 -105 12" fill="#A64734" opacity=".17"/>
+   {curly?<g transform={`translate(0 ${sway*1.8})`}>
+    {curls.map(([x,y,r],i)=><circle key={i} cx={x} cy={y} r={r} fill={hairColor} stroke={ink} strokeWidth={6}/>)}
+    {curls.map(([x,y,r],i)=><g key={i} transform={`translate(${x} ${y})`}>
+      <circle r={r} fill={hairColor}/>
+      <path d={`M${-r*.65} 0q0 ${-r*.77} ${r*.83} ${-r*.67}q${r*.62} ${r*.16} ${r*.34} ${r*.64}`} fill="none" stroke={i%3===0?'#F7B481':'#FFFFFF'} strokeOpacity={i%3===0?.29:.13} strokeWidth={r*.16} strokeLinecap="round"/>
+    </g>)}
+   </g>:<path d="M-113 -3Q-166 -163 -29 -170Q91 -188 119 -95L112 -14L86 -78Q28 -99 -6 -64L-4 -88Q-39 -57 -89 -68Z" fill={hairColor} {...line}/>}
+   <g transform="translate(0 2) scale(1.08 1)">
+    <Brows expression={expression}/>
+    {[-1,1].map(s=><g key={s} transform={`translate(${s*44} -5)`}>
+     <ellipse cy="40" cx={s*25} rx="16" ry="7" fill="#ED705F" opacity=".48"/>
+     {expression==='happy'?<path d="M-14 0Q0 -20 14 0" {...edge} fill="none"/>:
+      <g transform={`translate(${eyes} ${expression==='thinking'?-5:0}) scale(1 ${Math.max(.1,blink)})`}>
+       <ellipse rx="16" ry={expression==='surprised'?24:20} fill="#fffaf0"/>
+       <ellipse rx="12" ry="17" fill={ink}/><circle cx="4" cy="-8" r="4.7" fill="white"/><circle cx="-4" cy="5" r="2" fill="#B0CFE5"/>
+      </g>}
+     {m.glasses!=='none'&&<g stroke={frameColor} strokeWidth="6.5" fill="none">
+       {m.glasses==='round'?<circle r="37"/>:<rect x="-37" y="-32" width="74" height="64" rx="14"/>}
+       <path d={`M${s*37} -5L${s*62} -12`}/>
+       <path d="M-25 -14Q-21 -23 -13 -25" stroke="white" strokeWidth="4" strokeLinecap="round" opacity=".72"/>
+     </g>}
+    </g>)}
+    {m.glasses!=='none'&&<path d="M-8 -6Q0 -12 8 -6" fill="none" stroke={frameColor} strokeWidth="6"/>}
+   </g>
+   <path d="M-4 10Q-15 24 5 22" stroke="#A84D39" strokeWidth="4.5" strokeOpacity=".56" fill="none" strokeLinecap="round"/>
+   <g transform="translate(0 7) scale(.88 .83)"><Mouth expression={expression} openness={mouth}/></g>
+  </g>
+  {[left,right].map((angle,i)=><g key={i} transform={`translate(${i?57:-57} 92) rotate(${angle})`}>
+    <rect x="-18" y="-12" width="36" height="80" rx="18" fill={color} {...line}/>
+    <path d="M-16 53H16" stroke={ink} opacity=".25" strokeWidth="8"/>
+    <ellipse cy="74" rx="18" ry="21" fill={skin} {...line}/>
+    {i===1&&expression==='pointing'&&<path d="M-5 80V108Q4 118 9 108V80" fill={skin} {...line}/>}
   </g>)}
  </g>;
 }
