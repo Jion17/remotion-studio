@@ -85,6 +85,7 @@ export const MetadataSchema = z.object({
   width: z.number(),
   height: z.number(),
   brandColors: BrandColorsSchema,
+  visualSkill: z.object({pack:z.string().max(100), style:z.string().regex(/^[a-z0-9-]{1,100}$/), source:z.string().optional()}).optional(),
 });
 
 /** Timing per kata, dalam detik RELATIF terhadap awal scene (dari Edge-TTS WordBoundary). */
@@ -104,6 +105,10 @@ export const SceneSchema = z.object({
   audioEnd: z.number(),
   /** Lama scene tampil (detik), mulai dari audioStart. Scene berikutnya mulai di audioStart + duration. */
   duration: z.number(),
+  art: z.array(z.object({
+    d: z.string().max(240).regex(/^M[MLHVQCZ0-9., -]+$/),
+    c: z.number().int().min(0).max(3),
+  })).max(8).optional(),
   words: z.array(WordTimingSchema).optional(),
   character: CharacterSchema.default({}),
   visuals: z.array(VisualElementSchema).default([]),

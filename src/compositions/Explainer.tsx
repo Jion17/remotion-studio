@@ -1,3 +1,4 @@
+import {Artwork} from "../templates/Artwork";
 import React from "react";
 import { AbsoluteFill, Audio, continueRender, delayRender, Sequence, staticFile, useCurrentFrame, useVideoConfig, spring } from "remotion";
 import { FREDOKA_DATA_URI } from "@/lib/fontData";
@@ -84,7 +85,7 @@ const Background: React.FC<{ scene: Scene; frame: number; fps: number }> = ({ sc
   );
 };
 
-const SceneView: React.FC<{ scene: Scene; layout: Layout; scale: number }> = ({ scene, layout, scale }) => {
+const SceneView: React.FC<{ scene: Scene; layout: Layout; scale: number; skill: Storyboard["metadata"]["visualSkill"] }> = ({ scene, layout, scale, skill }) => {
   const frame = useCurrentFrame(); // lokal terhadap Sequence
   const { fps, width, height } = useVideoConfig();
   const t = frame / fps;
@@ -129,7 +130,7 @@ const SceneView: React.FC<{ scene: Scene; layout: Layout; scale: number }> = ({ 
           )}
         </div>
 
-        {/* Karakter */}
+        {skill ? <Artwork skill={skill} scene={scene} portrait={portrait}/> : (
         <svg
           viewBox={CHARACTER_VIEWBOX}
           width={charW}
@@ -137,7 +138,7 @@ const SceneView: React.FC<{ scene: Scene; layout: Layout; scale: number }> = ({ 
           style={{ position: "absolute", left: width * charX - charW / 2, bottom: portrait ? height * 0.1 : 30, overflow: "visible" }}
         >
           <CharacterComponent character={scene.character} frame={frame} fps={fps} isTalking={talking} audioAmplitude={0.5} scale={scale} />
-        </svg>
+        </svg>)}
 
         {/* Subtitle */}
         <div
@@ -166,7 +167,7 @@ export const Explainer: React.FC<Storyboard & { layout: Layout }> = ({ metadata,
     <AbsoluteFill style={{ ...cssVars(metadata.brandColors), fontFamily, color: "var(--brand-text)" }}>
       {scenes.map((s) => (
         <Sequence key={s.id} from={Math.round(s.audioStart * fps)} durationInFrames={Math.max(1, Math.round(s.duration * fps))}>
-          <SceneView scene={s} layout={layout} scale={1} />
+          <SceneView scene={s} layout={layout} scale={1} skill={metadata.visualSkill} />
         </Sequence>
       ))}
       <Audio src={audioSrc(metadata.audioFile)} />
