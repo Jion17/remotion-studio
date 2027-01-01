@@ -1,9 +1,8 @@
 import React from "react";
 import type { DiagramProps } from "@/components/diagram/types";
-import { pop } from "@/components/diagram/timing";
 
 /** Langkah berurutan; panah tergambar, tiap langkah muncul saat disebut. Vertikal (portrait) / horizontal (landscape). */
-export const Flow: React.FC<DiagramProps> = ({ items, times, frame, fps, unit, vertical }) => {
+export const Flow: React.FC<DiagramProps> = ({ pop, items, times, frame, fps, unit, vertical }) => {
   const size = (items.length > 3 ? 120 : 150) * unit;
   return (
     <div style={{ display: "flex", flexDirection: vertical ? "column" : "row", alignItems: "center", justifyContent: "center", gap: 10 * unit }}>

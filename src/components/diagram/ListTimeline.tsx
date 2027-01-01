@@ -1,9 +1,8 @@
 import React from "react";
 import type { DiagramProps } from "@/components/diagram/types";
-import { pop } from "@/components/diagram/timing";
 
 /** Daftar poin: tiap baris meluncur masuk dan centang tergambar saat disebut. */
-export const ListView: React.FC<DiagramProps> = ({ items, times, frame, fps, unit }) => (
+export const ListView: React.FC<DiagramProps> = ({ pop, items, times, frame, fps, unit }) => (
   <div style={{ display: "flex", flexDirection: "column", gap: 18 * unit, width: "100%" }}>
     {items.map((it, i) => {
       const p = pop(frame, fps, times[i], false);
@@ -28,7 +27,7 @@ export const ListView: React.FC<DiagramProps> = ({ items, times, frame, fps, uni
 );
 
 /** Timeline: garis tumbuh dan titik-titik muncul berurutan; label bergantian atas/bawah (landscape) atau kanan (portrait). */
-export const TimelineView: React.FC<DiagramProps> = ({ items, times, frame, fps, unit, vertical }) => {
+export const TimelineView: React.FC<DiagramProps> = ({ pop, items, times, frame, fps, unit, vertical }) => {
   const last = items.length - 1;
   const grow = last >= 0 ? Math.min(1, pop(frame, fps, times[last], false)) : 0;
   const lineProgress = (() => {

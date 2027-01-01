@@ -1,4 +1,5 @@
-import {Artwork} from "../templates/Artwork";
+import {motionAt} from "../templates/motion";
+import {itemTimes} from "../components/diagram/timing";
 import React from "react";
 import { AbsoluteFill, Audio, continueRender, delayRender, Sequence, staticFile, useCurrentFrame, useVideoConfig, spring } from "remotion";
 import { FREDOKA_DATA_URI } from "@/lib/fontData";
@@ -95,6 +96,9 @@ const SceneView: React.FC<{ scene: Scene; layout: Layout; scale: number; skill: 
   const diagram = scene.visuals.find(isDiagram);
   const words = getWords(scene);
   const speechEnd = Math.max(1.5, scene.audioEnd - scene.audioStart);
+  const cues = diagram ? itemTimes(diagram.items ?? [], words, speechEnd) : words.filter((_,i)=>i%4===0).map(w=>w.start);
+  const cue = cues.reduce((latest,c)=>c<=t?c:latest,0);
+  const motion = motionAt(skill, t, scene.duration, cue);
   const unit = portrait ? 1 : 0.8;
 
   const charH = portrait ? height * 0.36 : height * 0.82;
@@ -119,10 +123,11 @@ const SceneView: React.FC<{ scene: Scene; layout: Layout; scale: number; skill: 
             justifyContent: "center",
             alignContent: "center",
             gap: 30 * unit,
+            ...motion?.visual,
           }}
         >
           {diagram ? (
-            <DiagramRenderer element={diagram} words={words} speechEnd={speechEnd} frame={frame} fps={fps} unit={unit} vertical={portrait} />
+            <DiagramRenderer skill={skill} element={diagram} words={words} speechEnd={speechEnd} frame={frame} fps={fps} unit={unit} vertical={portrait} />
           ) : (
             scene.visuals.map((v, i) => (
               <VisualElementRenderer key={i} element={v} frame={frame} fps={fps} delayFrames={Math.round(0.25 * fps) + i * 9} unit={scene.visuals.length > 2 ? unit * 0.7 : unit} />
@@ -130,15 +135,15 @@ const SceneView: React.FC<{ scene: Scene; layout: Layout; scale: number; skill: 
           )}
         </div>
 
-        {skill ? <Artwork skill={skill} scene={scene} portrait={portrait}/> : (
+        {/* The channel mascot stays visible for every motion pack. */}
         <svg
           viewBox={CHARACTER_VIEWBOX}
           width={charW}
           height={charH}
           style={{ position: "absolute", left: width * charX - charW / 2, bottom: portrait ? height * 0.1 : 30, overflow: "visible" }}
         >
-          <CharacterComponent character={scene.character} frame={frame} fps={fps} isTalking={talking} audioAmplitude={0.5} scale={scale} />
-        </svg>)}
+          <CharacterComponent motion={motion} character={scene.character} frame={frame} fps={fps} isTalking={talking} audioAmplitude={0.5} scale={scale} />
+        </svg>
 
         {/* Subtitle */}
         <div

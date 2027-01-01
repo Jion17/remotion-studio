@@ -1,6 +1,5 @@
 import React from "react";
 import type { DiagramProps } from "@/components/diagram/types";
-import { pop } from "@/components/diagram/timing";
 
 /** Gerak dasar per item (t = detik sejak item muncul). */
 function motionStyle(motion: string | undefined, t: number, i: number): React.CSSProperties {
@@ -20,7 +19,7 @@ function motionStyle(motion: string | undefined, t: number, i: number): React.CS
  * Ilustrasi emoji bergerak. Item bermotion "orbit" mengelilingi item pertama (mis. bumi mengitari matahari).
  * Label singkat muncul di bawah tiap item.
  */
-export const SceneView: React.FC<DiagramProps> = ({ items, times, frame, fps, unit }) => {
+export const SceneView: React.FC<DiagramProps> = ({ pop, items, times, frame, fps, unit }) => {
   const R = 190 * unit;
   const center = items.findIndex((it) => it.motion !== "orbit") ;
   const hasOrbit = items.some((it) => it.motion === "orbit");

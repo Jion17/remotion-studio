@@ -4,6 +4,7 @@ export type { DiagramItem };
 
 export interface DiagramProps {
   items: DiagramItem[];
+  pop: typeof import("./timing").pop;
   /** Detik (relatif awal scene) kapan tiap item muncul. */
   times: number[];
   frame: number;

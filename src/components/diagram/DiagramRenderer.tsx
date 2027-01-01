@@ -1,7 +1,8 @@
 import React from "react";
 import type { VisualElement } from "@/types/storyboard";
 import type { TimedWord } from "@/components/SceneElements";
-import { itemTimes } from "@/components/diagram/timing";
+import {itemProgress} from "../../templates/motion";
+import { itemTimes, pop } from "@/components/diagram/timing";
 import { Flow } from "@/components/diagram/Flow";
 import { Compare } from "@/components/diagram/Compare";
 import { Bars } from "@/components/diagram/Bars";
@@ -15,16 +16,19 @@ export const isDiagram = (v: VisualElement) => DIAGRAM_TYPES.includes(v.type) &&
 /** Pilih komponen diagram sesuai `type`. Waktu muncul item mengikuti kata `cue` di narasi. */
 export const DiagramRenderer: React.FC<{
   element: VisualElement;
+  skill?: import("../../types/storyboard").Metadata["visualSkill"];
   words: TimedWord[];
   speechEnd: number;
   frame: number;
   fps: number;
   unit: number;
   vertical: boolean;
-}> = ({ element, words, speechEnd, frame, fps, unit, vertical }) => {
+}> = ({ skill, element, words, speechEnd, frame, fps, unit, vertical }) => {
   const items = (element.items ?? []).slice(0, element.type === "compare" ? 2 : 6);
   const times = itemTimes(items, words, speechEnd);
-  const props = { items, times, frame, fps, unit, vertical, title: element.content };
+  const reveal: typeof pop = (f, rate, at, bounce=true) =>
+    itemProgress(skill, f/rate-at, bounce) ?? pop(f,rate,at,bounce);
+  const props = { pop: reveal, items, times, frame, fps, unit, vertical, title: element.content };
   const body =
     element.type === "flow" ? <Flow {...props} /> :
     element.type === "compare" ? <Compare {...props} /> :

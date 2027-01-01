@@ -1,9 +1,8 @@
 import React from "react";
 import type { DiagramProps } from "@/components/diagram/types";
-import { pop } from "@/components/diagram/timing";
 
 /** Perbandingan A vs B: dua kartu masuk dari sisi berlawanan, lalu lencana "VS" membal. Item ke-3+ diabaikan. */
-export const Compare: React.FC<DiagramProps> = ({ items, times, frame, fps, unit, vertical }) => {
+export const Compare: React.FC<DiagramProps> = ({ pop, items, times, frame, fps, unit, vertical }) => {
   const [a, b] = items;
   if (!a || !b) return null;
   const vs = pop(frame, fps, Math.max(times[0], times[1]) + 0.1);

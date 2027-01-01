@@ -1,11 +1,10 @@
 import React from "react";
 import { interpolate } from "remotion";
 import type { DiagramProps } from "@/components/diagram/types";
-import { pop } from "@/components/diagram/timing";
 import { Counter } from "@/components/SceneElements";
 
 /** Grafik batang: tiap batang tumbuh dengan spring, angka berhitung naik. Batang tertinggi disorot. */
-export const Bars: React.FC<DiagramProps> = ({ items, times, frame, fps, unit }) => {
+export const Bars: React.FC<DiagramProps> = ({ pop, items, times, frame, fps, unit }) => {
   const max = Math.max(1, ...items.map((i) => i.value ?? 0));
   const H = 380 * unit;
   const topIdx = items.reduce((m, it, i) => ((it.value ?? 0) > (items[m].value ?? 0) ? i : m), 0);

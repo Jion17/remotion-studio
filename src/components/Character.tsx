@@ -16,6 +16,7 @@ interface CharacterProps {
   isTalking: boolean;
   audioAmplitude?: number;
   scale?: number;
+  motion?: {lean:number; lift:number; hand:number};
 }
 
 const Arm: React.FC<{ x: number; angle: number }> = ({ x, angle }) => (
@@ -32,6 +33,7 @@ export const CharacterComponent: React.FC<CharacterProps> = ({
   isTalking,
   audioAmplitude = 0.5,
   scale = 1,
+  motion,
 }) => {
   const { expression, action } = character;
   const t = frame / fps;
@@ -54,12 +56,16 @@ export const CharacterComponent: React.FC<CharacterProps> = ({
     left = 155 + Math.sin(t * 8) * 10;
     right = -155 - Math.sin(t * 8 + 1) * 10;
   }
+  if (motion) {
+    if (!thinking) right -= motion.hand;
+    left += motion.hand * .35;
+  }
   const blush = expression === "happy" ? 0.55 : 0.3;
 
   return (
     <g>
       <ellipse cx={0} cy={236} rx={92} ry={14} fill="rgba(0,0,0,0.22)" />
-      <g transform={`translate(0, ${236 + floatY}) scale(${sc}) translate(0, -236)`}>
+      <g transform={`translate(0, ${236 + floatY + (motion?.lift ?? 0)}) rotate(${motion?.lean ?? 0}) scale(${sc}) translate(0, -236)`}>
         <ellipse cx={-36} cy={224} rx={32} ry={14} fill="var(--brand-secondary)" />
         <ellipse cx={36} cy={224} rx={32} ry={14} fill="var(--brand-secondary)" />
         <rect x={-70} y={80} width={140} height={142} rx={52} fill="var(--brand-primary)" stroke="var(--brand-secondary)" strokeWidth={6} />
