@@ -1,4 +1,5 @@
 import {motionAt} from "../templates/motion";
+import {BlueprintScene} from "./Blueprint";
 import {itemTimes} from "../components/diagram/timing";
 import React from "react";
 import { AbsoluteFill, Audio, continueRender, delayRender, Sequence, staticFile, useCurrentFrame, useVideoConfig, spring } from "remotion";
@@ -172,7 +173,7 @@ export const Explainer: React.FC<Storyboard & { layout: Layout }> = ({ metadata,
     <AbsoluteFill style={{ ...cssVars(metadata.brandColors), fontFamily, color: "var(--brand-text)" }}>
       {scenes.map((s) => (
         <Sequence key={s.id} from={Math.round(s.audioStart * fps)} durationInFrames={Math.max(1, Math.round(s.duration * fps))}>
-          <SceneView scene={s} layout={layout} scale={1} mascot={metadata.mascot} skill={metadata.visualSkill} />
+          {metadata.visualSkill?.pack==="Lemo-Opuscar" && metadata.visualSkill.style==="blueprint" ? <BlueprintScene scene={s} mascot={metadata.mascot} /> : <SceneView scene={s} layout={layout} scale={1} mascot={metadata.mascot} skill={metadata.visualSkill} />}
         </Sequence>
       ))}
       <Audio src={audioSrc(metadata.audioFile)} />
