@@ -1,5 +1,6 @@
 import {MascotSchema} from "../components/character/Mascot";
 import { z } from "zod";
+import { CustomArtSchema, ShotsSchema } from "../cartoon/spec";
 
 /**
  * Storyboard JSON Schema - Single Source of Truth
@@ -87,8 +88,12 @@ export const MetadataSchema = z.object({
   height: z.number(),
   brandColors: BrandColorsSchema,
   mascot: MascotSchema.optional(),
+  /** Mode faceless: karakter tidak digambar sama sekali oleh renderer. */
+  faceless: z.boolean().default(false),
   visualSkill: z.object({pack:z.string().max(100), style:z.string().regex(/^[a-z0-9-]{1,100}$/), source:z.string().optional()}).optional(),
   styleBrief: z.string().max(600).optional(),
+  /** Properti khusus video ini untuk renderer Kartun Cerita. */
+  customArt: CustomArtSchema.optional(),
 });
 
 /** Timing per kata, dalam detik RELATIF terhadap awal scene (dari Edge-TTS WordBoundary). */
@@ -114,7 +119,16 @@ export const SceneSchema = z.object({
   })).max(8).optional(),
   words: z.array(WordTimingSchema).optional(),
   character: CharacterSchema.default({}),
+  /**
+   * Siapa yang memegang layar di scene ini.
+   * "visual"    : subjeknya sendiri yang digambarkan (kopi, turbin, proses) — maskot disembunyikan
+   *               supaya ilustrasi memakai seluruh bingkai.
+   * "character" : narator yang bicara/bereaksi — maskot tampil.
+   */
+  focus: z.enum(["visual", "character"]).default("character"),
   visuals: z.array(VisualElementSchema).default([]),
+  /** Shot renderer Kartun Cerita; satu scene dipotong jadi beberapa adegan. */
+  shots: ShotsSchema.optional(),
   background: BackgroundSchema.default({}),
   transition: TransitionSchema.default({}),
 });

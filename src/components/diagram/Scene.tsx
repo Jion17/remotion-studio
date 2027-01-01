@@ -36,11 +36,13 @@ export const SceneView: React.FC<DiagramProps> = ({ pop, items, times, frame, fp
             }
           : motionStyle(it.motion, t, i);
         return (
-          <div key={i} style={{ ...(orbiting ? {} : { textAlign: "center" }), opacity: Math.min(1, p * 2), scale: String(Math.max(0.01, p)) }}>
-            <div style={{ ...base, fontSize: (orbiting ? 100 : 170) * unit, lineHeight: 1, filter: "drop-shadow(0 12px 16px rgba(0,0,0,0.35))", textAlign: "center" }}>
+          // Label sengaja di luar elemen yang bergerak: teks yang ikut berputar
+          // (motion "spin") tidak terbaca.
+          <div key={i} style={{ ...(orbiting ? base : { textAlign: "center" }), opacity: Math.min(1, p * 2), scale: String(Math.max(0.01, p)) }}>
+            <div style={{ ...(orbiting ? {} : base), fontSize: (orbiting ? 110 : 230) * unit, lineHeight: 1, filter: "drop-shadow(0 12px 16px rgba(0,0,0,0.35))", textAlign: "center" }}>
               {it.icon ?? "✨"}
-              <div style={{ fontSize: 36 * unit, fontWeight: 700, marginTop: 6 * unit, textShadow: "0 3px 0 rgba(0,0,0,0.4)" }}>{it.label}</div>
             </div>
+            <div style={{ fontSize: 42 * unit, fontWeight: 700, marginTop: 10 * unit, textAlign: "center", textShadow: "0 3px 0 rgba(0,0,0,0.4)" }}>{it.label}</div>
           </div>
         );
       })}

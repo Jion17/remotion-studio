@@ -1,5 +1,7 @@
 import {motionAt} from "../templates/motion";
+import {isSupported, hasSceneRenderer} from "@/lib/renderers";
 import {BlueprintScene} from "./Blueprint";
+import {CartoonScene} from "../cartoon/CartoonScene";
 import {itemTimes} from "../components/diagram/timing";
 import React from "react";
 import { AbsoluteFill, Audio, continueRender, delayRender, Sequence, staticFile, useCurrentFrame, useVideoConfig, spring } from "remotion";
@@ -9,17 +11,22 @@ import { CharacterComponent, CHARACTER_VIEWBOX, CHARACTER_ASPECT } from "@/compo
 import { DiagramRenderer, isDiagram } from "@/components/diagram/DiagramRenderer";
 import { KineticTypography, SceneTransition, VisualElementRenderer, type TimedWord } from "@/components/SceneElements";
 
-const fontFamily = "Fredoka, system-ui, sans-serif";
+const fontFamily = 'Fredoka, "Noto Emoji", system-ui, sans-serif';
 
-/** Muat font tertanam (data URI) di dalam komponen: pola resmi Remotion, dengan batas waktu pengaman. */
-function useFredoka() {
-  const [handle] = React.useState(() => delayRender("Memuat font Fredoka"));
+/**
+ * Muat font di dalam komponen: pola resmi Remotion, dengan batas waktu pengaman.
+ * "Noto Emoji" wajib ada — chrome-headless-shell tidak punya font emoji bawaan,
+ * jadi tanpa ini setiap ikon ☕🧬⚡ keluar sebagai kotak kosong.
+ */
+export function useFredoka() {
+  const [handle] = React.useState(() => delayRender("Memuat font"));
   React.useEffect(() => {
-    const safety = setTimeout(() => continueRender(handle), 6000);
-    new FontFace("Fredoka", `url(${FREDOKA_DATA_URI})`, { weight: "300 700" })
-      .load()
-      .then((f) => document.fonts.add(f))
-      .catch((e) => console.warn("Font gagal dimuat", e))
+    const safety = setTimeout(() => continueRender(handle), 12000);
+    Promise.allSettled([
+      new FontFace("Fredoka", `url(${FREDOKA_DATA_URI})`, { weight: "300 700" }).load(),
+      new FontFace("Noto Emoji", `url(${staticFile("fonts/NotoEmoji.ttf")})`).load(),
+    ])
+      .then((rs) => rs.forEach((r) => (r.status === "fulfilled" ? document.fonts.add(r.value) : console.warn("Font gagal dimuat", r.reason))))
       .finally(() => {
         clearTimeout(safety);
         continueRender(handle);
@@ -87,7 +94,7 @@ const Background: React.FC<{ scene: Scene; frame: number; fps: number }> = ({ sc
   );
 };
 
-const SceneView: React.FC<{ scene: Scene; layout: Layout; scale: number; mascot: Storyboard["metadata"]["mascot"]; skill: Storyboard["metadata"]["visualSkill"] }> = ({ scene, layout, scale, skill, mascot }) => {
+const SceneView: React.FC<{ scene: Scene; layout: Layout; scale: number; mascot: Storyboard["metadata"]["mascot"]; skill: Storyboard["metadata"]["visualSkill"]; faceless: boolean }> = ({ scene, layout, scale, skill, mascot, faceless }) => {
   const frame = useCurrentFrame(); // lokal terhadap Sequence
   const { fps, width, height } = useVideoConfig();
   const t = frame / fps;
@@ -114,10 +121,12 @@ const SceneView: React.FC<{ scene: Scene; layout: Layout; scale: number; mascot:
         <div
           style={{
             position: "absolute",
-            left: portrait ? 60 : width * 0.44,
+            left: faceless ? 60 : portrait ? 60 : width * 0.44,
             right: portrait ? 60 : 60,
             top: portrait ? 110 : 70,
-            height: portrait ? height * (diagram ? 0.44 : 0.34) : height * 0.62,
+            height: faceless
+              ? (portrait ? height * 0.78 : height * 0.68)
+              : portrait ? height * (diagram ? 0.44 : 0.34) : height * 0.62,
             display: "flex",
             flexWrap: "wrap",
             alignItems: "center",
@@ -136,21 +145,21 @@ const SceneView: React.FC<{ scene: Scene; layout: Layout; scale: number; mascot:
           )}
         </div>
 
-        {/* The channel mascot stays visible for every motion pack. */}
-        <svg
+        {/* The channel mascot stays visible for every motion pack, unless faceless. */}
+        {!faceless && <svg
           viewBox={CHARACTER_VIEWBOX}
           width={charW}
           height={charH}
           style={{ position: "absolute", left: width * charX - charW / 2, bottom: portrait ? height * 0.1 : 30, overflow: "visible" }}
         >
           <CharacterComponent mascot={mascot} motion={motion} character={scene.character} frame={frame} fps={fps} isTalking={talking} audioAmplitude={0.5} scale={scale} />
-        </svg>
+        </svg>}
 
         {/* Subtitle */}
         <div
           style={{
             position: "absolute",
-            left: portrait ? 50 : width * 0.44,
+            left: faceless ? 50 : portrait ? 50 : width * 0.44,
             right: 50,
             bottom: portrait ? height * 0.045 : 60,
             minHeight: portrait ? 220 : 160,
@@ -166,6 +175,19 @@ const SceneView: React.FC<{ scene: Scene; layout: Layout; scale: number; mascot:
   );
 };
 
+/** Style tanpa renderer adegan khusus: tampilkan status, jangan diam-diam memakai style lain. */
+const UnsupportedStyle: React.FC<{ skill: NonNullable<Storyboard["metadata"]["visualSkill"]> }> = ({ skill }) => (
+  <AbsoluteFill style={{ background: "#1C1917", color: "#FAFAF9", padding: 80, gap: 24,
+    display: "flex", flexDirection: "column", alignItems: "center", justifyContent: "center", textAlign: "center" }}>
+    <div style={{ fontSize: 34, letterSpacing: 4, opacity: 0.6 }}>STYLE BELUM DIDUKUNG</div>
+    <div style={{ fontSize: 64, fontWeight: 700 }}>{skill.pack} · {skill.style}</div>
+    <div style={{ fontSize: 34, lineHeight: 1.45, maxWidth: 900, opacity: 0.85 }}>
+      Style ini belum punya renderer adegan khusus, jadi video sengaja tidak dirender
+      memakai style lain. Pilih Lemo-Opuscar · Blueprint, atau gunakan Gaya bebas.
+    </div>
+  </AbsoluteFill>
+);
+
 export const Explainer: React.FC<Storyboard & { layout: Layout }> = ({ metadata, scenes, layout }) => {
   useFredoka();
   const { fps } = useVideoConfig();
@@ -173,10 +195,16 @@ export const Explainer: React.FC<Storyboard & { layout: Layout }> = ({ metadata,
     <AbsoluteFill style={{ ...cssVars(metadata.brandColors), fontFamily, color: "var(--brand-text)" }}>
       {scenes.map((s) => (
         <Sequence key={s.id} from={Math.round(s.audioStart * fps)} durationInFrames={Math.max(1, Math.round(s.duration * fps))}>
-          {metadata.visualSkill?.pack==="Lemo-Opuscar" && metadata.visualSkill.style==="blueprint" ? <BlueprintScene scene={s} mascot={metadata.mascot} /> : <SceneView scene={s} layout={layout} scale={1} mascot={metadata.mascot} skill={metadata.visualSkill} />}
+          {!isSupported(metadata.visualSkill)
+            ? <UnsupportedStyle skill={metadata.visualSkill!} />
+            : hasSceneRenderer(metadata.visualSkill, "Autopilot", "cartoon-story")
+              ? <CartoonScene scene={s} words={getWords(s)} mascot={metadata.mascot} art={metadata.customArt ?? {}} faceless={metadata.faceless} />
+            : hasSceneRenderer(metadata.visualSkill, "Lemo-Opuscar", "blueprint")
+              ? <BlueprintScene scene={s} mascot={metadata.mascot} faceless={metadata.faceless} />
+              : <SceneView scene={s} layout={layout} scale={1} mascot={metadata.mascot} skill={metadata.visualSkill} faceless={metadata.faceless} />}
         </Sequence>
       ))}
-      <Audio src={audioSrc(metadata.audioFile)} />
+      {metadata.audioFile ? <Audio src={audioSrc(metadata.audioFile)} /> : null}
     </AbsoluteFill>
   );
 };
