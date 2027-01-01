@@ -40,13 +40,21 @@ function hands(p:Pose,t:number):[[number,number],[number,number]]{
   case 'run':return [[105+s(t*15)*50,-310+s(t*15)*55],[105-s(t*15)*50,-310-s(t*15)*55]];
   case 'sleepy':return [[132,-205],[132,-205]];
   case 'scratch':return [idle,[72+s(t*18)*12,-735]];
+  case 'sit':return [[112,-205+s(t*2)*4],[112,-205+s(t*2+1)*4]];
+  case 'nose':return [[215+s(t*13)*26,-455+s(t*13)*14],[-18,-526+s(t*9)*2]];
+  case 'swat':{const gap=clap(t);return [[22+gap*170,-395-gap*60],[22+gap*170,-395-gap*60]];}
+  case 'itch':return [[112,-262],[-104+s(t*24)*20,-300-s(t*24)*16]];
   default:return [idle,idle];
  }
 }
+/** Jarak telapak saat menepuk: 1 terbuka, 0 bertemu. Bertemu cepat lalu tertahan sebentar. */
+const clap=(t:number)=>{const q=(t+.25)%.95;return q<.3?1:q<.4?1-(q-.3)/.1:q<.62?0:Math.min(1,(q-.62)/.33);};
+/** Duduk menurunkan badan sejauh ini; balon ucapan dan kepala ikut turun. */
+export const SIT_DROP=62;
 export const Person:React.FC<{who:string;pose:Pose;mood:Mood;t:number;mouth:number;blink:number;look:number;id:string;held?:React.ReactNode}>=({who,pose,mood,t,mouth,blink,look,id,held})=>{
  const c=LOOKS[who]??LOOKS.raka,line={stroke:INK,strokeWidth:10,strokeLinejoin:'round' as const,strokeLinecap:'round' as const};
- const run=pose==='run',bob=run?-Math.abs(Math.sin(t*15))*26:pose==='cheer'?-Math.abs(Math.sin(t*9))*46:pose==='shock'?-Math.max(0,1-t*4)*50:0;
- const breathe=1+Math.sin(t*2.6)*.008,headTilt=pose==='think'||mood==='confused'?7:pose==='sleepy'?Math.sin(t*1.4)*9+6:Math.sin(t*1.7)*1.8+(mood==='laugh'?Math.sin(t*18)*2.5:0);
+ const run=pose==='run',sit=pose==='sit',bob=run?-Math.abs(Math.sin(t*15))*26:pose==='cheer'?-Math.abs(Math.sin(t*9))*46:pose==='shock'?-Math.max(0,1-t*4)*50:0;
+ const breathe=1+Math.sin(t*2.6)*.008,headTilt=pose==='nose'?-9:pose==='itch'?-6:pose==='think'||mood==='confused'?7:pose==='sleepy'?Math.sin(t*1.4)*9+6:Math.sin(t*1.7)*1.8+(mood==='laugh'?Math.sin(t*18)*2.5:0);
  const sleeve=c.extra==='open'?'#2FA39A':c.top;
  const [lh,rh]=hands(pose,t);
  const arm=(side:number,[hx,hy]:[number,number],item?:React.ReactNode)=>{
@@ -59,7 +67,9 @@ export const Person:React.FC<{who:string;pose:Pose;mood:Mood;t:number;mouth:numb
    <circle cx={wx} cy={wy} r="30" fill={c.skin} {...line} strokeWidth="9"/>
    <path d={`M${wx-10} ${wy+6}q10 9 20 0`} fill="none" stroke={c.shade} strokeWidth="6" strokeLinecap="round"/>
   </g>;};
- const legs=[-1,1].map(s=>{const k=run?Math.sin(t*15)*s:0,fx=s*46+k*78,fy=-16-Math.max(0,k)*58;
+ const legs=sit?[-1,1].map(s=>{const d=`M${s*46} -112L${s*88} -118L${s*92} -16`,fx=s*92;
+  return <g key={s}><path d={d} fill="none" stroke={INK} strokeWidth="68" strokeLinecap="round" strokeLinejoin="round"/><path d={d} fill="none" stroke={c.extra==='sarong'?c.skin:c.pants} strokeWidth="48" strokeLinecap="round" strokeLinejoin="round"/>
+   <path d={`M${fx-34} 0Q${fx-38} -34 ${fx} -34Q${fx+38} -34 ${fx+34} 0Z`} fill={c.shoe} {...line}/></g>;}):[-1,1].map(s=>{const k=run?Math.sin(t*15)*s:0,fx=s*46+k*78,fy=-16-Math.max(0,k)*58;
   return <g key={s}><path d={`M${s*42} -170L${fx} ${fy}`} stroke={INK} strokeWidth="66" strokeLinecap="round"/><path d={`M${s*42} -170L${fx} ${fy}`} stroke={c.extra==='sarong'?c.skin:c.pants} strokeWidth="46" strokeLinecap="round"/>
    <path d={`M${fx-30} ${fy+16}Q${fx-34} ${fy-16} ${fx} ${fy-16}Q${fx+34+s*12} ${fy-12} ${fx+38+s*12} ${fy+16}Z`} fill={c.shoe} {...line}/></g>;});
  const body='M-104 -396Q-106 -448 -50 -448H50Q106 -448 104 -396Q124 -290 118 -180Q116 -142 74 -140H-74Q-116 -142 -118 -180Q-124 -290 -104 -396Z';
@@ -69,8 +79,9 @@ export const Person:React.FC<{who:string;pose:Pose;mood:Mood;t:number;mouth:numb
    <linearGradient id={`${id}b`} x1="0" x2="1"><stop offset=".45" stopColor={c.top}/><stop offset="1" stopColor={c.dark}/></linearGradient>
    <clipPath id={`${id}c`}><path d={body}/></clipPath>
   </defs>
-  {legs}
-  <g transform={`scale(${2-breathe} ${breathe})`}>
+  {sit&&<g {...line}><path d="M-188 -90H-160V4H-188ZM160 -90H188V4H160Z" fill="#8A5230"/><rect x="-216" y="-112" width="432" height="40" rx="12" fill="#B9743F"/></g>}
+  {!sit&&legs}
+  <g transform={sit?`translate(0 ${SIT_DROP})`:undefined}><g transform={`scale(${2-breathe} ${breathe})`}>
    {c.extra==='sarong'&&<path d="M-112 -230H112L122 -62H-122Z" fill="#8C3B4A" {...line}/>}
    {c.style==='pony'&&<path d={`M70 -640Q${190+Math.sin(t*3)*12} -650 ${172+Math.sin(t*3)*18} -450Q120 -500 90 -560Z`} fill={c.hair} {...line}/>}
    {c.style==='bob'&&<path d="M-146 -600Q-160 -450 -120 -455H120Q160 -450 146 -600Z" fill={c.hair} {...line}/>}
@@ -107,6 +118,10 @@ export const Person:React.FC<{who:string;pose:Pose;mood:Mood;t:number;mouth:numb
     {(mood==='sleepy'||pose==='sleepy')&&[0,1,2].map(i=>{const q=(t*.45+i/3)%1;return <text key={i} x={120+q*70} y={-110-q*130} fontSize={34+q*42} fontWeight="800" fill="#fff" stroke={INK} strokeWidth="6" paintOrder="stroke" opacity={Math.sin(q*3.14)}>Z</text>;})}
    </g>
   </g>
-  {arm(-1,lh)}{arm(1,rh,held)}
+  {!sit&&<>{arm(-1,lh)}{arm(1,rh,held)}</>}</g>
+  {sit&&legs}
+  {sit&&<g transform={`translate(0 ${SIT_DROP})`}>{arm(-1,lh)}{arm(1,held?[112,-345]:rh,held)}</g>}
+  {pose==='swat'&&clap(t)<.05&&[-2,-1,0,1,2].map(i=><path key={i} d={`M${i*44} ${-462+Math.abs(i)*16}L${i*72} ${-522+Math.abs(i)*30}`} stroke="#FFD93D" strokeWidth="15" strokeLinecap="round"/>)}
+  {pose==='itch'&&<g><circle cx="-128" cy="-318" r="17" fill="#F0503F" stroke={INK} strokeWidth="6"/>{[-1,0,1].map(i=><path key={i} d={`M${-172+i*8} ${-318+i*34}l-34 ${i*16}`} stroke="#fff" strokeWidth="10" strokeLinecap="round" opacity={Math.sin(t*12+i)>-.2?1:0}/>)}</g>}
  </g>;
 };

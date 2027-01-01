@@ -5,7 +5,7 @@ import type {TimedWord} from '../components/SceneElements';
 import {CharacterComponent} from '../components/Character';
 import {Draw,FACE,INK,LIB,type Layers} from './art';
 import {Face} from './Face';
-import {LOOKS,PERSON_H,Person} from './Person';
+import {LOOKS,PERSON_H,Person,SIT_DROP} from './Person';
 import {SetView,TINT} from './Sets';
 import type {Cast,CustomArt,Prop,Shot} from './spec';
 
@@ -40,6 +40,7 @@ const PropArt:React.FC<{p:Prop;art:CustomArt;t:number;scale:number;blink:number}
  </>;
 };
 
+const labelW=(p:Prop)=>p.label?Math.max(150,p.label.length*29+56):0;
 type Slot={x:number;w:number};
 /** Jajarkan benda di lantai urut x supaya tidak saling menutupi; kembalikan juga lebar total. */
 function slots(items:{x:number;w:number}[],view:number):{pos:Slot[];total:number}{
@@ -71,16 +72,16 @@ const Bubble:React.FC<{x:number;y:number;text?:string;node?:React.ReactNode;p:nu
 
 const ShotView:React.FC<{shot:Shot;t:number;len:number;words:TimedWord[];sceneT:number;art:CustomArt;mascot:Storyboard['metadata']['mascot'];faceless:boolean;id:string;index:number}>=({shot,t,len,words,sceneT,art,mascot,faceless,id,index})=>{
  const {fps,width,height}=useVideoConfig(),portrait=height>width,frame=Math.round(t*fps);
- const base=portrait?1080:2100,groundAt=portrait?.66:.84;
+ const base=portrait?1080:2100,groundAt=portrait?.66:.84,S=width/base;
  const cast=(faceless?[]:shot.cast).filter(c=>c.who!=='mascot'||mascot);
  const ground=shot.props.filter(p=>p.level==='ground'),floating=shot.props.filter(p=>p.level!=='ground');
- const cw=(c:Cast)=>(c.who==='mascot'?330:330*(LOOKS[c.who]?.scale??1))+(['point','shrug','wave'].includes(c.pose)?110:0);
+ const cw=(c:Cast)=>(c.who==='mascot'?330:330*(LOOKS[c.who]?.scale??1))+(['nose','swat'].includes(c.pose)?180:['point','shrug','wave','sit'].includes(c.pose)?110:0);
  const spread=(p:Prop)=>p.count>1?Math.min(4,p.count)*.62+.4:1;
  const pw=(p:Prop)=>190*SIZE[p.size]*spread(p);
  const {pos,total}=slots([...cast.map(c=>({x:c.x,w:cw(c)})),...ground.map(p=>({x:p.x,w:pw(p)}))],base);
  const fit=Math.max(1,total/(base*.94));
  const alone=!cast.length&&!ground.length;
- const headTop=(c:Cast)=>(c.who==='mascot'?640:PERSON_H*(LOOKS[c.who]?.scale??1));
+ const headTop=(c:Cast)=>(c.who==='mascot'?640:(PERSON_H-(c.pose==='sit'?SIT_DROP:0))*(LOOKS[c.who]?.scale??1));
  const tallest=Math.max(0,...cast.map(headTop),...ground.map(p=>190*SIZE[p.size]));
 
  // Benda melayang: dideretkan per ketinggian, di atas kepala tokoh.
@@ -104,27 +105,32 @@ const ShotView:React.FC<{shot:Shot;t:number;len:number;words:TimedWord[];sceneT:
  if(near){fx=focus.x;fy=focus.y;zoom=!cast.length&&shot.props.length>1?focus.z:Math.max(zoom,focus.z);}
  // Dekat ke tokoh: benda melayang pindah ke samping kepala supaya ikut dalam bingkai.
  const onCast=!!near&&(ci>=0||gi<0&&ai<0&&cast.length>0);
+ if(!near&&cast.length>1&&floating.length){
+  // Beberapa tokoh: semua benda melayang satu baris di antara kepala dan tepi atas, diperkecil sampai muat.
+  const named=floating.some(p=>p.label),room=height*groundAt/S/(zoom*1.09)-tallest-50-(named?100:0);
+  const row=slots(floating.map(p=>({x:p.x,w:Math.max(pw(p),labelW(p)+20)})),base),squeeze=Math.min(1,base*.9/zoom/Math.max(1,row.total));
+  floating.forEach((p,i)=>{air[i]={x:row.pos[i].x*squeeze,y:-tallest-20-Math.max(90,room)/2,k:Math.min(squeeze,Math.max(.32,room/(190*SIZE[p.size])))};});
+ }
  if(!near&&cast.length===1&&floating.length){
-  // Adegan lebar: benda melayang di kiri/kanan kepala, benda langit di atas balon ucapan.
-  const hx=pos[0].x,hy=-headTop(cast[0])*.84,talk=!!(cast[0].says||cast[0].thinks),edge=base/fit*.47,mids=floating.filter(p=>p.level==='mid');
+  // Adegan lebar: benda melayang di kiri/kanan kepala supaya tidak terpotong tepi atas.
+  const hx=pos[0].x,hy=-headTop(cast[0])*.84,edge=base*fit*.46,talk=!!(cast[0].says||cast[0].thinks);
   const first=hx>0?-1:1;
   floating.forEach((p,i)=>{const a=air[i],w=pw(p);
-   if(p.level==='sky'){if(talk){a.k=Math.min(a.k,300/w);a.y=-Math.max(1080,headTop(cast[0])+290);}return;}
-   const j=mids.indexOf(p),s=j%2?-first:first,room=edge-s*hx-185;
-   a.k=Math.min(a.k,Math.max(.35,room/w));a.x=hx+s*(185+Math.max(room,w*a.k)/2);a.y=hy-Math.floor(j/2)*300;});
+   const s=i%2?-first:first,room=edge-s*hx-185;
+   a.k=Math.min(a.k,Math.max(.35,room/w));a.x=hx+s*(185+Math.max(room,w*a.k)/2);a.y=hy-(p.level==='sky'?50:0)+(talk&&p.label?170:0)-Math.floor(i/2)*300;});
  }
  if(onCast&&floating.length&&!crowd){const half=base/zoom/2,head=170,side=fx>60?-1:1,room=half*2-head*2-50;fx+=side*room*.25;
   air.forEach((a,i)=>{const both=floating.length>1,s=both&&i%2?-side:side,w=pw(floating[i]),c0=pos[Math.max(0,ci)].x;a.k=Math.min(1,(both?room*.44:room*.72)/w);
    if(both&&i===0)fx=c0;a.x=c0+s*(head+(both?room/4:room*.38)+10);a.y=-headTop(cast[Math.max(0,ci)])*.84-Math.floor(i/2)*260;});}
  const push=interpolate(t,[0,Math.max(1,len)],[0,1],{extrapolateRight:'clamp'}),hit=spring({frame,fps,config:{damping:16,stiffness:170}});
  const z=zoom*(index%2?1.07-.06*push:1+.07*push)*(1.06-.06*hit),drift=(index%2?-1:1)*(push-.5)*26;
- const S=width/base,cy=near?height*(portrait?.43:.5):height*groundAt,wy=near?fy:0;
+ const cy=near?height*(portrait?.43:.5):height*groundAt,wy=near?fy:0;
  const cam=(depth:number)=>`translate(${width/2+drift*depth*S} ${cy}) scale(${S*(1+(z-1)*depth)}) translate(${-fx*depth} ${-wy*(near?1:0)})`;
 
  const talker=cast.findIndex(c=>c.pose==='talk'||c.says);
  const artOf=(kind:string,sc:number)=><g transform={`scale(${sc})`}><PropArt p={{kind,x:0,level:'mid',size:'m',motion:'none',count:1}} art={art} t={t} scale={sc} blink={1}/></g>;
  const renderProp=(p:Prop,x:number,y:number,k:number,key:string,grounded:boolean)=>{
-  const s=SIZE[p.size]*k,born=.55+.45*spring({frame:frame-Number(key.slice(1))*3,fps,config:{damping:11,stiffness:170}});
+  const s=SIZE[p.size]*k,born=id==='scene-1-0'?1:.55+.45*spring({frame:frame-Number(key.slice(1))*3,fps,config:{damping:11,stiffness:170}});
   const copies=Array.from({length:p.count},(_,i)=>{
    const cols=Math.min(4,p.count),row=Math.floor(i/4),ox=p.count>1?((i%4)-(cols-1)/2)*118*s:0,oy=p.count>1?(grounded?-row*120*s:(row-(Math.ceil(p.count/4)-1)/2)*170*s+(i%2?28:-20)*s):0,q=t+i*.37;
    let dx=0,dy=0,rot=0,sc=1;
@@ -137,9 +143,9 @@ const ShotView:React.FC<{shot:Shot;t:number;len:number;words:TimedWord[];sceneT:
    }
    return <g key={i} transform={`translate(${x+ox+dx} ${y+oy+dy}) rotate(${rot} 0 ${grounded&&p.motion!=='spin'?0:0}) scale(${s*sc*(p.motion==='drop'||p.motion==='pass'?1:born)})`}><g transform={grounded?'translate(0 -96)':undefined}><PropArt {...{p,art,t,blink:blinkAt(t,key+i)}} scale={s}/></g></g>;
   });
-  const lw=p.label?Math.max(150,p.label.length*29+56):0,ly=grounded?-200*s-(p.count>4?120*s:0)-58:-112*s*(p.count>4?1.8:1)-60;
+  const lw=labelW(p),ly=grounded?-200*s-(p.count>4?120*s:0)-58:-112*s*(p.count>4?1.8:1)-60;
   return <g key={key}>{grounded&&<ellipse cx={x} cy={4} rx={92*s*spread(p)} ry={16*Math.sqrt(s)+4} fill={INK} opacity={p.motion==='drop'||p.motion==='pass'?0:.26}/>}{copies}
-   {p.label&&<g transform={`translate(${x} ${y+ly}) scale(${born})`}><rect x={-lw/2} y="-40" width={lw} height="76" rx="14" fill="#FFFDF6" stroke={INK} strokeWidth="8"/><text y="16" textAnchor="middle" fontSize="46" fontWeight="700" fill={INK}>{p.label}</text></g>}
+   {p.label&&<g transform={`translate(${x} ${y+ly}) scale(${born*Math.min(1,Math.max(.65,k))})`}><rect x={-lw/2} y="-40" width={lw} height="76" rx="14" fill="#FFFDF6" stroke={INK} strokeWidth="8"/><text y="16" textAnchor="middle" fontSize="46" fontWeight="700" fill={INK}>{p.label}</text></g>}
   </g>;};
  const limit=Math.max(base*.47/(near?z:1/fit),200);
  return <svg width={width} height={height} style={{position:'absolute',inset:0}}>
@@ -158,7 +164,7 @@ const ShotView:React.FC<{shot:Shot;t:number;len:number;words:TimedWord[];sceneT:
     </g></g>;})}
    {ground.filter(p=>p.size==='s').map(p=>{const i=ground.indexOf(p);return renderProp(p,pos[cast.length+i].x,0,1,`g${i}`,true);})}
    {cast.map((c,i)=>{if(!c.says&&!c.thinks)return null;const p=spring({frame:frame-8,fps,config:{damping:12,stiffness:170}}),k=c.who==='mascot'?.85:LOOKS[c.who]?.scale??1;
-    return <Bubble key={i} x={pos[i].x+(c.face==='left'?-40:60)} y={-(c.who==='mascot'?620:795*k+(LOOKS[c.who]?.style==='caping'?30:0))} p={p/(near?z*.86:1)} limit={limit} cx0={near?fx:0} text={c.says} node={!c.says&&c.thinks?artOf(c.thinks,.95):undefined}/>;})}
+    return <Bubble key={i} x={pos[i].x+(c.face==='left'?-40:60)} y={-(c.who==='mascot'?620:(795-(c.pose==='sit'?SIT_DROP:0))*k+(LOOKS[c.who]?.style==='caping'?30:0))} p={p/(near?z*.86:1)} limit={limit} cx0={near?fx:0} text={c.says} node={!c.says&&c.thinks?artOf(c.thinks,.95):undefined}/>;})}
   </g>
  </svg>;
 };

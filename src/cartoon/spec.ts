@@ -3,7 +3,7 @@ import {LAYER_RE} from './art';
 
 /** Kosakata adegan. Cermin dari youtube-autopilot/src/cartoon.py (dijaga tests/test_cartoon.py). */
 export const PEOPLE=['raka','sari','darmo','wati','bimo','maya','ujang','mascot'] as const;
-export const POSES=['idle','talk','wave','point','think','cheer','shock','hold','drink','shrug','angry','run','sleepy','scratch'] as const;
+export const POSES=['idle','talk','wave','point','think','cheer','shock','hold','drink','shrug','angry','run','sleepy','scratch','sit','nose','swat','itch'] as const;
 export const MOODS=['neutral','happy','laugh','sad','angry','shock','sleepy','confused','smug','dizzy'] as const;
 export const SETS=['village','city','kitchen','living_room','bedroom','classroom','lab','office','farm','beach','underwater','underground','space','brain','body','forest','market','sky','studio'] as const;
 export const TIMES=['day','sunset','night'] as const;

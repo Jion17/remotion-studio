@@ -17,7 +17,7 @@ export const Face:React.FC<{mood:Mood;t:number;mouth:number;blink:number;look?:n
     <><ellipse rx={25*big} ry={31*big*open} fill="#fff" stroke={INK} strokeWidth="6"/>
      {open>.25&&<><circle cx={look*10} cy={mood==='sad'?6:2} r={Math.min(pup,26*open)} fill={INK}/><circle cx={look*10+5} cy={-4} r={pup*.3} fill="#fff"/></>}
      {skin&&open<.9&&open>.25&&<path d={`M-27 ${-31*open+3}Q0 ${-31*open-12} 27 ${-31*open+3}`} fill="none" stroke={INK} strokeWidth="9" strokeLinecap="round"/>}</>}
-   <path d={`M-25 0Q0 ${mood==='angry'?2:-11} 25 0`} transform={`translate(0 ${by+(mood==='confused'&&s>0?-14:0)}) rotate(${tilt*s})`} fill="none" stroke={brow} strokeWidth="13" strokeLinecap="round"/>
+   <path d={`M-25 0Q0 ${mood==='angry'?2:-11} 25 0`} transform={`translate(0 ${by+(mood==='confused'&&s>0?-14:0)}) rotate(${-tilt*s})`} fill="none" stroke={brow} strokeWidth="13" strokeLinecap="round"/>
   </g>)}
   <g transform="translate(0 56)">
    {talk||mood==='shock'||mood==='laugh'?
