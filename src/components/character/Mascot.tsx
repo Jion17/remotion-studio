@@ -7,17 +7,24 @@ export const creatures={fox:'Rubah',cat:'Kucing',bunny:'Kelinci',bear:'Beruang',
 export const outfits={scarf:'Syal',bow:'Dasi kupu-kupu',pilot:'Kacamata',star:'Bintang',none:'Tanpa aksesori'};
 export const sizes={mini:'Mungil',round:'Bulat',tall:'Tinggi'};
 const hex=z.string().regex(/^#[0-9a-f]{6}$/i);
-export const MascotSchema=z.object({
+const Base=z.object({
   v:z.literal(1), name:z.string().trim().min(1).max(32),
   kind:z.enum(['fox','cat','bunny','bear','owl','bot','sprout','dino']),
   gear:z.enum(['scarf','bow','pilot','star','none']),
   shape:z.enum(['mini','round','tall']), color:hex, accent:hex,
 });
+const Custom=Base.extend({
+  v:z.literal(2),kind:z.literal("custom"),idea:z.string().max(1000).default(""),
+  layers:z.array(z.tuple([z.union([hex,z.enum(["color","accent"])]),z.string().regex(/^M[MLQCHVZ0-9., +\s-]{2,499}$/)])).min(4).max(24),
+  details:z.record(z.enum(["headphones","crown","leaves","scarf","glasses","bow","star","horns","wings","flowers"]),z.union([hex,z.literal("accent")])).optional(),
+});
+export const MascotSchema=z.discriminatedUnion("v",[Base,Custom]);
 export type Mascot=z.infer<typeof MascotSchema>;
 type Pose={mascot:Mascot; expression:FaceExpression; blink:number; mouth:number; left:number; right:number; t:number};
 const ink='#17243A',cream='#FFF4DB';
 const edge={stroke:ink,strokeWidth:7,strokeLinejoin:'round' as const,strokeLinecap:'round' as const};
 export const MascotBody:React.FC<Pose>=({mascot,expression,blink,mouth,left,right,t})=>{
+ if(mascot.v===2)return <Freeform {...{mascot,expression,blink,mouth,left,right,t}}/>;
  const {color,accent,kind,gear,shape}=mascot;
  const round=shape==='round',tall=shape==='tall',robot=kind==='bot';
  const headY=tall?-23:round?7:16,headScale=tall?.87:round?1.02:1.08;
@@ -75,3 +82,48 @@ export const MascotBody:React.FC<Pose>=({mascot,expression,blink,mouth,left,righ
   </g>)}
  </g>
 };
+
+// The model supplies geometry and flat colors only. Speech and pose use the existing rig.
+function Freeform({mascot:m,expression,blink,mouth,left,right,t}:Omit<Pose,'mascot'>&{mascot:z.infer<typeof Custom>}){
+ const d=m.details??{}, swell=Math.sin(t*2.2);
+ const fill=(c:string|undefined)=>c==='color'?m.color:c==='accent'||!c?m.accent:c;
+ const scale=m.shape==='round'?'1 1':m.shape==='mini'?'.92 .84':'.82 1.04';
+ return <g transform={`translate(0 230) scale(${scale}) translate(-200 -425)`}
+   style={{'--brand-background':ink,'--brand-accent':'#F2798B'} as React.CSSProperties}>
+  {[-1,1].map(s=><g key={s} transform={`translate(200 0) scale(${s} 1)`}>
+   <rect x="21" y="354" width="52" height="70" rx="24" fill={m.color} {...edge}/>
+   <path d="M26 402Q48 396 68 402" stroke={ink} strokeWidth="8" opacity=".18"/>
+   {d.wings&&<path transform={`rotate(${swell*10} 99 253)`} d="M84 238Q121 161 196 142Q202 197 162 217Q191 213 191 210Q177 255 148 255Q172 263 172 263Q140 301 90 289Z" fill={fill(d.wings)} {...edge}/>}
+   {d.horns&&<path d="M48 103Q128 97 134 13Q178 75 99 153Z" fill={fill(d.horns)} {...edge}/>}
+  </g>)}
+  <g transform={`rotate(${swell*1.15} 200 350)`}>
+   <path d="M115 311Q117 235 200 230Q283 235 285 311L279 360Q272 395 200 396Q128 395 121 360Z" fill={m.color} {...edge}/>
+   <ellipse cx="200" cy="344" rx="52" ry="43" fill={cream}/>
+   {m.layers.map(([c,path],i)=><path key={i} d={path} {...edge} fill={fill(c)} strokeWidth={i===0?7:3.5}/>)}
+   {d.leaves&&<g transform={`translate(200 112) rotate(${swell*3})`}>
+    {[-54,-27,0,27,54].map(a=><g key={a} transform={`rotate(${a})`}><path d="M0 0Q-32 -55 0 -112Q34 -55 0 0" fill={fill(d.leaves)} {...edge} strokeWidth="4"/><path d="M0 -6L0 -84" stroke={ink} strokeWidth="5" opacity=".24"/></g>)}
+   </g>}
+   {d.headphones&&<g>
+    <path d="M58 209V167C58 8 342 8 342 167V209" stroke={ink} strokeWidth="33" fill="none"/>
+    <path d="M58 209V167C58 8 342 8 342 167V209" stroke={fill(d.headphones)} strokeWidth="21" fill="none"/>
+    {[62,338].map(x=><g key={x} transform={`translate(${x} 201)`}><rect x="-31" y="-59" width="62" height="118" rx="29" fill={fill(d.headphones)} {...edge}/><rect x="-14" y="-41" width="28" height="82" rx="14" fill={ink} opacity=".34"/></g>)}
+   </g>}
+   {d.crown&&<g transform="translate(203 76) rotate(-8)"><path d="M-60 12L-79 -58L-29 -26L0 -80L35 -23L77 -57L61 12Z" fill={fill(d.crown)} {...edge}/><circle cy="-14" r="11" fill={m.accent}/></g>}
+   {d.flowers&&[-2,-1,0,1,2].map(n=><g key={n} transform={`translate(${200+n*43} ${64+n*n*9})`}>
+    {[0,72,144,216,288].map(a=><ellipse key={a} transform={`rotate(${a})`} cy="-14" rx="10" ry="14" fill={fill(d.flowers)} stroke={ink} strokeWidth="2"/>)}<circle r="10" fill="#FFE29A"/></g>)}
+   <g transform="translate(200 205) scale(.84)">
+    <ellipse rx="110" ry="92" fill={cream} stroke={ink} strokeWidth="4"/>
+    <Eyes expression={expression} blink={blink}/><Brows expression={expression}/><Mouth expression={expression} openness={mouth}/>
+    {(d.glasses||m.gear==='pilot')&&<g fill="none" {...edge} stroke={d.glasses?fill(d.glasses):ink}><circle cx="-45" cy="-7" r="35"/><circle cx="45" cy="-7" r="35"/><path d="M-10 -7H10"/></g>}
+    {[-75,75].map(x=><ellipse key={x} cx={x} cy={31} rx="16" ry="9" fill="#F77D78" opacity=".5"/>)}
+   </g>
+   {(d.scarf||m.gear==='scarf')&&<g fill={fill(d.scarf)} {...edge}><path d="M202 294L242 292L264 362L234 373Z"/><rect x="119" y="287" width="162" height="33" rx="16"/></g>}
+   {(d.star||m.gear==='star')&&<path transform="translate(200 349)" d="M0 -34L10 -10L35 -9L15 7L21 32L0 18L-21 32L-15 7L-35 -9L-10 -10Z" fill={fill(d.star)} {...edge} strokeWidth="4"/>}
+   {(d.bow||m.gear==='bow')&&<g transform="translate(200 305)" fill={fill(d.bow)} {...edge}><path d="M0 0Q-63 -50 -49 26L0 6L49 26Q63 -50 0 0Z"/><circle r="14"/></g>}
+  </g>
+  {[left,right].map((angle,i)=><g key={i} transform={`translate(${i?280:120} 310) rotate(${angle})`}>
+    <rect x="-16" y="-7" width="32" height="84" rx="16" fill={m.color} {...edge}/>
+    <circle cy="76" r="21" fill={cream} {...edge}/>
+  </g>)}
+ </g>;
+}

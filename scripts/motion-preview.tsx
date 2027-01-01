@@ -1,5 +1,5 @@
 // Bundle with scripts/build-preview.cjs for the dashboard.
-export {studio,library} from "./mascot-studio";
+export {studio,library,loadLibrary} from "./mascot-studio";
 import type {Mascot} from "../src/components/character/Mascot";
 import React from "react";
 import {createRoot} from "react-dom/client";
