@@ -120,12 +120,12 @@ function Studio({initialLibrary,client,schedule}:Props){
  const [prompt,describe]=useState(m.v!==1?m.idea:'');
  const [info,setInfo]=useState<Info>();
  const [calls,report]=useState<Usage[]>([]);
- const [forceAI,override]=useState(false);
  const [infoError,setError]=useState(false);
  useEffect(()=>{api(client,'usage').then(setInfo).catch(()=>setError(true))},[client]);
  const idea=prompt.trim().replace(/\s+/g,' ');
  const child=info&&new RegExp(info.childPattern,'i').test(idea)&&!new RegExp(info.excludePattern,'i').test(idea);
- const local=child&&!forceAI;
+ const local=child;
+ const pending=Boolean(idea)&&(m.v===1||m.idea!==idea);
  const [generating,working]=useState(false);
  const [pose,act]=useState<keyof typeof poses>('talk');
  const [busy,wait]=useState(false);
@@ -155,6 +155,7 @@ function Studio({initialLibrary,client,schedule}:Props){
   if(busy)return;
   const name=m.name.trim();
   if(!remove){
+    if(pending)return notify('Buat karakter dari ide terbaru sebelum menyimpan.');
     if(!name)return notify('Beri nama maskot terlebih dahulu.');
     if(lib.items.some(x=>x.name!==editing&&x.name.toLowerCase()===name.toLowerCase()))return notify('Nama sudah digunakan. Pilih nama lain.');
     if(!editing&&lib.items.length>=10)return notify('Koleksi penuh. Edit atau hapus salah satu dari 10 maskot.');
@@ -183,14 +184,13 @@ function Studio({initialLibrary,client,schedule}:Props){
    </div>
    <fieldset className="ms-card ms-edit" disabled={busy}>
     <h2>{editing?'Edit maskot':'Buat maskot'}</h2>
-    <label>Ide bebas<textarea id="ms-prompt" rows={3} value={prompt} maxLength={500} placeholder="Misalnya, nanas kuning dengan daun hijau dan headphone biru besar" onChange={e=>{describe(e.target.value);override(false)}}/></label>
-    <button onClick={()=>{describe('Anak kecil cowok berambut keriting menggunakan kacamata');override(false)}}>Contoh · Anak keriting berkacamata</button>
+    <label>Ide bebas<textarea id="ms-prompt" rows={3} value={prompt} maxLength={500} placeholder="Misalnya, nanas kuning dengan daun hijau dan headphone biru besar" onChange={e=>{describe(e.target.value);notify('')}}/></label>
+    <button onClick={()=>{describe('Anak kecil cowok berambut keriting menggunakan kacamata');notify('')}}>Contoh · Anak keriting berkacamata</button>
     <p>{infoError?'Informasi model tidak tersedia. Muat ulang Studio Maskot.':!info?'Memeriksa model…':local?'Karakter anak · Lokal · 0 token AI':info.provider+' · '+info.model+' · Token dilaporkan setelah pembuatan.'}</p>
-    {child&&<label className="ms-check"><input type="checkbox" checked={forceAI} onChange={e=>override(e.target.checked)}/>Gunakan AI bebas untuk detail di luar pilihan lokal</label>}
     <div className="ms-actions">
       <button className="ms-generate" disabled={!prompt.trim()||!info} onClick={design}>{generating?'Menggambar…':local?'Buat karakter anak':'✦ Buat dari ide dengan AI'}</button>
-      <button onClick={()=>{load(generate('',lib.items),true);report([]);notify('Acak bawaan · Lokal · 0 token AI')}}>Acak bawaan</button>
     </div>
+    {pending&&<p role="status">Pratinjau masih desain sebelumnya. Klik “Buat karakter anak” untuk menerapkan ide ini.</p>}
     <p role="status">{status}</p>
     {calls.length>0&&<Receipt calls={calls}/>}
     <div className="ms-grid">
@@ -222,7 +222,7 @@ function Studio({initialLibrary,client,schedule}:Props){
         <input type="color" value={fill==='color'?m.color:fill==='accent'?m.accent:fill} onChange={e=>{const layers=[...m.layers];layers[i]=[e.target.value,d];change({layers})}}/></label>)}</div>
     </details>}
     <label className="ms-check"><input type="checkbox" checked={preferred} onChange={e=>prefer(e.target.checked)}/> Pakai secara default untuk jadwal baru</label>
-    <div className="ms-actions"><button className="ms-primary" onClick={()=>save()}>{busy&&!generating?'Menyimpan…':editing?'Simpan perubahan':'Simpan maskot'}</button>
+    <div className="ms-actions"><button className="ms-primary" disabled={pending} onClick={()=>save()}>{busy&&!generating?'Menyimpan…':editing?'Simpan perubahan':'Simpan maskot'}</button>
      {editing&&<><button onClick={()=>load({...m,name:''},true)}>Salin</button><button className="ms-delete" onClick={()=>save(true)}>Hapus</button></>}
     </div>
    </fieldset>
