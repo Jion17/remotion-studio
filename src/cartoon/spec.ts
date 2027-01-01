@@ -10,6 +10,8 @@ export const TIMES=['day','sunset','night'] as const;
 export const CAMERAS=['wide','medium','close'] as const;
 export const LEVELS=['ground','mid','sky'] as const;
 export const PROP_MOTIONS=['none','bounce','shake','spin','float','grow','shrink','drop','pass','pulse'] as const;
+/** Akting pemeran utama: informasi ditunjukkan lewat tubuhnya, bukan lewat tokoh baru. */
+export const ACTS=['none','drowsy','sleep','alert','happy','scared','charge','glow'] as const;
 export const SIZES=['s','m','l','xl'] as const;
 
 const cue=z.string().max(40).optional();
@@ -23,6 +25,7 @@ export const PropSchema=z.object({
  kind:z.string().max(40), x, level:z.enum(LEVELS).default('ground'), size:z.enum(SIZES).default('m'),
  motion:z.enum(PROP_MOTIONS).default('none'), mood:z.enum(MOODS).optional(),
  count:z.number().int().min(1).max(9).default(1), label:z.string().max(28).optional(),
+ act:z.enum(ACTS).default('none'), thinks:z.string().max(40).optional(),
  /** Warna badan untuk makhluk `blob`, pembeda antar zat. */
  color:z.string().regex(/^#[0-9a-fA-F]{6}$/).optional(),
 });
@@ -37,4 +40,5 @@ export type Cast=z.infer<typeof CastSchema>;
 export type Prop=z.infer<typeof PropSchema>;
 export type Shot=z.infer<typeof ShotSchema>;
 export type CustomArt=z.infer<typeof CustomArtSchema>;
+export type Act=typeof ACTS[number];
 export type Mood=typeof MOODS[number];

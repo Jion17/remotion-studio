@@ -3,11 +3,12 @@ import {AbsoluteFill,interpolate,random,spring,useCurrentFrame,useVideoConfig} f
 import type {Scene,Storyboard} from '../types/storyboard';
 import type {TimedWord} from '../components/SceneElements';
 import {CharacterComponent} from '../components/Character';
-import {Draw,FACE,INK,LIB,type Layers} from './art';
+import {Draw,EYES,FACE,INK,LIB,LIMBS,type Layers} from './art';
 import {Face} from './Face';
 import {LOOKS,PERSON_H,Person,SIT_DROP} from './Person';
 import {SetView,TINT} from './Sets';
-import type {Cast,CustomArt,Prop,Shot} from './spec';
+import {ActFx} from './ActFx';
+import type {Act,Cast,CustomArt,Mood,Prop,Shot} from './spec';
 
 const SIZE={s:.85,m:1.5,l:2.5,xl:3.9};
 const norm=(x:string)=>x.toLocaleLowerCase('id-ID').replace(/[^\p{L}\p{N}]/gu,'');
@@ -29,14 +30,28 @@ function mouthAt(words:TimedWord[],t:number){
 }
 const blinkAt=(t:number,seed:string)=>{const q=(t+random(seed)*3)%3.1;return q<.13?Math.abs(q/.065-1):1;};
 
+const ACT_MOOD:Partial<Record<Act,Mood>>={drowsy:'sleepy',sleep:'sleepy',alert:'shock',happy:'laugh',scared:'shock',charge:'happy',glow:'happy'};
+/** Mata hewan: terbuka, setengah tertutup, terpejam, melotot, atau tersenyum sesuai akting. */
+const AnimalEyes:React.FC<{kind:string;act:Act;t:number;blink:number}>=({kind,act,t,blink})=>{
+ const e=EYES[kind];if(!e)return null;
+ const shut=act==='sleep'||act==='happy'||act==='charge',open=act==='drowsy'?.5+Math.sin(t*1.6)*.14:blink,r=e.r*(act==='alert'||act==='scared'?1.35:1);
+ return <>{e.at.map(([x,y],i)=><g key={i} transform={`translate(${x} ${y})`}>
+  {shut?<><circle r={r+1} fill={e.lid}/><path d={act==='sleep'?`M${-r} 0Q0 ${r*1.1} ${r} 0`:`M${-r} 3Q0 ${-r*1.2} ${r} 3`} fill="none" stroke={INK} strokeWidth="4.5" strokeLinecap="round"/></>:
+   <><circle r={r} fill="#fff" stroke={INK} strokeWidth="3.5"/><circle cx="-1" cy={act==='drowsy'?r*.35:1} r={r*(act==='alert'||act==='scared'?.34:.55)} fill={INK}/><circle cx="-3" cy={-r*.25} r={r*.16} fill="#fff"/>
+    {open<.96&&<path d={`M${-r} 0A${r} ${r} 0 0 1 ${r} 0L${r} ${r*(1-2*open)}Q0 ${r*(1-2*open)+r*.3} ${-r} ${r*(1-2*open)}Z`} fill={e.lid} stroke={INK} strokeWidth="3.5" strokeLinejoin="round"/>}</>}
+ </g>)}</>;
+};
 const PropArt:React.FC<{p:Prop;art:CustomArt;t:number;scale:number;blink:number}>=({p,art,t,scale,blink})=>{
  const raw:Layers=LIB[p.kind]??art[p.kind]??LIB.question,f=FACE[p.kind];
  const layers=p.color&&p.kind==='blob'?raw.map(l=>l.replace('#B277E0',p.color!)):raw;
+ const act=p.act??'none',limb=LIMBS[p.kind],mood=p.mood&&act!=='none'?ACT_MOOD[act]:p.mood??(act!=='none'?ACT_MOOD[act]:undefined),sw=Math.min(9,10/scale);
+ const calm=act==='sleep'?.22:act==='drowsy'?.45:act==='alert'||act==='scared'?1.8:1;
  return <>
-  <Draw layers={layers} stroke={Math.min(9,10/scale)}/>
+  {limb?<><g transform={`rotate(${Math.sin(t*limb.speed*calm)*limb.deg} ${limb.x} ${limb.y})`}><Draw layers={layers.filter((_,i)=>limb.layers.includes(i))} stroke={sw}/></g><Draw layers={layers.filter((_,i)=>!limb.layers.includes(i))} stroke={sw}/></>:<Draw layers={layers} stroke={sw}/>}
+  <AnimalEyes kind={p.kind} act={act} t={t} blink={blink}/>
   {p.kind==='turbine'&&<g transform={`translate(0 -42) rotate(${t*150})`}>{[0,120,240].map(a=><path key={a} d="M-7 0Q-16 -60 0 -104Q12 -50 7 0Z" transform={`rotate(${a})`} fill="#fff" stroke={INK} strokeWidth={10/scale}/>)}<circle r="10" fill="#E8503A" stroke={INK} strokeWidth={10/scale}/></g>}
   {(p.kind==='cup'||p.kind==='bowl'||p.kind==='pot')&&[0,1,2].map(i=>{const q=(t*.55+i/3)%1;return <path key={i} d="M0 0q-14 -16 0 -32t0 -32" transform={`translate(${-44+i*32} ${-44-q*46})`} stroke="#fff" strokeWidth="9" fill="none" strokeLinecap="round" opacity={Math.sin(q*3.14)*.85}/>;})}
-  {p.mood&&f&&<g transform={`translate(${f[0]} ${f[1]}) scale(${f[2]*.52})`}><Face mood={p.mood} t={t} mouth={0} blink={blink}/></g>}
+  {mood&&f&&<g transform={`translate(${f[0]} ${f[1]}) scale(${f[2]*.52})`}><Face mood={mood} t={t} mouth={0} blink={act==='sleep'?0:blink}/></g>}
  </>;
 };
 
@@ -103,6 +118,9 @@ const ShotView:React.FC<{shot:Shot;t:number;len:number;words:TimedWord[];sceneT:
   focus.x=(lo+hi)/2;focus.z=Math.min(focus.z,Math.max(.6,base*.93/(hi-lo)));
   if(floating.length)focus.y=air.reduce((a,b)=>a+b.y,0)/air.length*(ground.length?.55:1);}
  if(near){fx=focus.x;fy=focus.y;zoom=!cast.length&&shot.props.length>1?focus.z:Math.max(zoom,focus.z);}
+ // Hewan sendirian dari dekat: kamera mendekat ke wajahnya supaya ekspresinya terbaca.
+ const solo=shot.props.length===1&&!cast.length?shot.props[0]:null;
+ if(near&&close&&solo&&EYES[solo.kind]&&!solo.thinks&&!solo.label&&solo.count===1){fx+=EYES[solo.kind].at[0][0]*SIZE[solo.size]*.45;zoom=Math.min(2.2,base*1.15/pw(solo));}
  // Dekat ke tokoh: benda melayang pindah ke samping kepala supaya ikut dalam bingkai.
  const onCast=!!near&&(ci>=0||gi<0&&ai<0&&cast.length>0);
  if(!near&&cast.length>1&&floating.length){
@@ -128,7 +146,7 @@ const ShotView:React.FC<{shot:Shot;t:number;len:number;words:TimedWord[];sceneT:
  const cam=(depth:number)=>`translate(${width/2+drift*depth*S} ${cy}) scale(${S*(1+(z-1)*depth)}) translate(${-fx*depth} ${-wy*(near?1:0)})`;
 
  const talker=cast.findIndex(c=>c.pose==='talk'||c.says);
- const artOf=(kind:string,sc:number)=><g transform={`scale(${sc})`}><PropArt p={{kind,x:0,level:'mid',size:'m',motion:'none',count:1}} art={art} t={t} scale={sc} blink={1}/></g>;
+ const artOf=(kind:string,sc:number)=><g transform={`scale(${sc})`}><PropArt p={{kind,x:0,level:'mid',size:'m',motion:'none',count:1,act:'none'}} art={art} t={t} scale={sc} blink={1}/></g>;
  const renderProp=(p:Prop,x:number,y:number,k:number,key:string,grounded:boolean)=>{
   const s=SIZE[p.size]*k,born=id==='scene-1-0'?1:.55+.45*spring({frame:frame-Number(key.slice(1))*3,fps,config:{damping:11,stiffness:170}});
   const copies=Array.from({length:p.count},(_,i)=>{
@@ -141,10 +159,15 @@ const ShotView:React.FC<{shot:Shot;t:number;len:number;words:TimedWord[];sceneT:
     case 'drop':dy=-1500*(1-spring({frame:frame-i*4,fps,config:{damping:13,stiffness:90}}));break;
     case 'pass':dx=interpolate(t,[0,len],[-base*.62,base*.62])*(p.x>.3?-1:1);dy=Math.sin(q*5)*16;break; case 'pulse':sc=1+Math.sin(q*6)*.09;break;
    }
+   if(p.act==='sleep'||p.act==='drowsy'){dx=0;rot=Math.sin(q*.9)*(p.act==='sleep'?5:3)+(p.act==='sleep'?4:0);dy=Math.sin(q*1.1)*(grounded?0:20);sc=1+Math.sin(q*1.8)*.022;}
+   if(p.act==='scared')dx+=Math.sin(q*44)*8; if(p.act==='alert')dy-=Math.max(0,Math.sin(Math.min(1,t*2.6)*3.14))*70; if(p.act==='happy')dy-=Math.abs(Math.sin(q*5.5))*46;
    return <g key={i} transform={`translate(${x+ox+dx} ${y+oy+dy}) rotate(${rot} 0 ${grounded&&p.motion!=='spin'?0:0}) scale(${s*sc*(p.motion==='drop'||p.motion==='pass'?1:born)})`}><g transform={grounded?'translate(0 -96)':undefined}><PropArt {...{p,art,t,blink:blinkAt(t,key+i)}} scale={s}/></g></g>;
   });
-  const lw=labelW(p),ly=grounded?-200*s-(p.count>4?120*s:0)-58:-112*s*(p.count>4?1.8:1)-60;
-  return <g key={key}>{grounded&&<ellipse cx={x} cy={4} rx={92*s*spread(p)} ry={16*Math.sqrt(s)+4} fill={INK} opacity={p.motion==='drop'||p.motion==='pass'?0:.26}/>}{copies}
+  const lw=labelW(p),busy=p.act!=='none'||!!p.thinks,ly=busy?(grounded?62:78*s+70):grounded?-200*s-(p.count>4?120*s:0)-58:-112*s*(p.count>4?1.8:1)-60;
+  const eye=EYES[p.kind]?.at[0]??[0,-40],hx=x+eye[0]*s,hy=y+(grounded?-96*s:0)+(eye[1]-34)*s;
+  return <g key={key}>{grounded&&<ellipse cx={x} cy={4} rx={92*s*spread(p)} ry={16*Math.sqrt(s)+4} fill={INK} opacity={p.motion==='drop'||p.motion==='pass'?0:.26}/>}{p.act==='glow'&&<ActFx act="glow" x={x} y={y+(grounded?-96*s:0)} s={s} t={t}/>}{copies}
+   {p.act!=='none'&&p.act!=='glow'&&<ActFx act={p.act} x={p.act==='charge'&&p.thinks?x-40:hx} y={p.act==='charge'&&p.thinks?y+(grounded?250:78*s+230):hy} s={s} t={t} len={len}/>}
+   {p.thinks&&<Bubble x={hx+60} y={hy-24} p={Math.min(1.25,Math.max(.8,s/2.6))*spring({frame:frame-10,fps,config:{damping:12,stiffness:170}})} limit={base*.5/(near?z:1)} cx0={near?fx:0} node={artOf(p.thinks,.95)}/>}
    {p.label&&<g transform={`translate(${x} ${y+ly}) scale(${born*Math.min(1,Math.max(.65,k))})`}><rect x={-lw/2} y="-40" width={lw} height="76" rx="14" fill="#FFFDF6" stroke={INK} strokeWidth="8"/><text y="16" textAnchor="middle" fontSize="46" fontWeight="700" fill={INK}>{p.label}</text></g>}
   </g>;};
  const limit=Math.max(base*.47/(near?z:1/fit),200);
